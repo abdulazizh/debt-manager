@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DEBT MINDER</string>
+    <string name="title_activity_main">DEBT MINDER</string>
+    <string name="package_name">com.debtminder.app</string>
+    <string name="custom_url_scheme">com.debtmanager.app</string>
+</resources>

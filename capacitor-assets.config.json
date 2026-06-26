@@ -1,0 +1,18 @@
+{
+  "iconSource": "public/icon.svg",
+  "android": {
+    "iconBackgroundColor": "#4F46E5",
+    "iconForegroundSource": "public/icon.svg",
+    "generate": true,
+    "adaptive": true
+  },
+  "ios": {
+    "generate": true
+  },
+  "pwa": {
+    "generate": true,
+    "manifestPath": "public/manifest.json",
+    "iconPurpose": "any maskable",
+    "sizes": [48, 72, 96, 128, 144, 152, 192, 256, 384, 512]
+  }
+}

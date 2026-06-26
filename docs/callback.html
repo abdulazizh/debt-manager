@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Debt Minder - تسجيل الدخول</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0f766e 0%, #115e59 50%, #0d9488 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            direction: rtl;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 360px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+        h3 {
+            color: #0f766e;
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+        p {
+            color: #6b7280;
+            font-size: 0.925rem;
+            line-height: 1.6;
+            margin-bottom: 0.5rem;
+        }
+        .loader {
+            width: 40px; height: 40px;
+            border: 3px solid #e5e7eb;
+            border-top-color: #0d9488;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 1.5rem auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .btn {
+            display: inline-block;
+            margin-top: 1rem;
+            background: #0d9488;
+            color: white;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.875rem;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #0f766e; }
+        .error { color: #dc2626; margin-top: 1rem; font-size: 0.85rem; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="card" id="card">
+        <h3>جاري تسجيل الدخول...</h3>
+        <div class="loader" id="loader"></div>
+        <p>سيتم تحويلك إلى التطبيق تلقائياً</p>
+        <p style="font-size:0.8rem;color:#9ca3af">إذا لم يتم التحويل، اضغط على الزر أدناه</p>
+        <a class="btn" id="fallbackBtn">فتح التطبيق</a>
+        <div class="error hidden" id="errorMsg"></div>
+    </div>
+    <script>
+        (function() {
+            var target = 'com.debtmanager.app://callback' + window.location.search + window.location.hash;
+            var fallbackBtn = document.getElementById('fallbackBtn');
+            var loader = document.getElementById('loader');
+            var errorMsg = document.getElementById('errorMsg');
+            fallbackBtn.href = target;
+
+            // Auto-redirect
+            window.location.href = target;
+
+            // Show fallback if browser blocks the redirect after 3 seconds
+            setTimeout(function() {
+                loader.classList.add('hidden');
+                errorMsg.classList.remove('hidden');
+                errorMsg.textContent = 'لم يتم تحويلك تلقائياً. اضغط على "فتح التطبيق" للمتابعة.';
+            }, 3000);
+        })();
+    </script>
+</body>
+</html>

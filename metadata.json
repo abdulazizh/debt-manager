@@ -1,0 +1,5 @@
+{
+  "name": "Personal Debt Manager (Arabic)",
+  "description": "A comprehensive application to manage personal debts, track payments, and organize financial obligations. Features include debt tracking, payment logging, data import/export, and theme customization, all with an Arabic user interface.",
+  "requestFramePermissions": []
+}

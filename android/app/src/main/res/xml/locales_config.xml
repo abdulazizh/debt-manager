@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- دعم إعدادات اللغة لكل تطبيق في Android 15 -->
+    
+    <!-- اللغة الأساسية: العربية -->
+    <locale android:name="ar"/>
+    <locale android:name="ar-SA"/>
+    <locale android:name="ar-EG"/>
+    <locale android:name="ar-AE"/>
+    
+    <!-- اللغات الاحتياطية -->
+    <locale android:name="en"/>
+    <locale android:name="en-US"/>
+    <locale android:name="en-GB"/>
+    
+    <!-- لغات إضافية للمستقبل -->
+    <locale android:name="fr"/>
+    <locale android:name="es"/>
+</locale-config>

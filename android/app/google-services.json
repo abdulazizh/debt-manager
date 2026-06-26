@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "612872724878",
+    "project_id": "debet-manager-60fc4",
+    "storage_bucket": "debet-manager-60fc4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:612872724878:android:3f493cd9bbdcafedb504df",
+        "android_client_info": {
+          "package_name": "com.debtmanager.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5wjUhxGc7w7Vdxke5LPtJa82W2-JQcJ0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

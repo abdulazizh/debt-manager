@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DEBT MINDER</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.webp" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-color: #f8fafc; /* slate-50 */
+        --text-color: #1e293b; /* slate-800 */
+        --text-color-secondary: #64748b; /* slate-500 */
+        --card-bg-color: #ffffff; /* white */
+        --card-border-color: #e2e8f0; /* slate-200 */
+        --form-bg-color: #f1f5f9; /* slate-100 */
+        --form-border-color: #cbd5e1; /* slate-300 */
+        --primary-color: #0d9488; /* teal-600 */
+        --primary-color-hover: #0f766e; /* teal-700 */
+        --secondary-color: #6b7280; /* gray-500 */
+        --secondary-color-hover: #475569; /* slate-600 */
+        --danger-color: #dc2626; /* red-600 */
+        --danger-color-hover: #b91c1c; /* red-700 */
+        --btn-text-color: #ffffff;
+        --select-arrow-color: #64748b; /* slate-500 */
+      }
+
+      html.dark {
+        --bg-color: #111827;
+        --text-color: #f3f4f6;
+        --text-color-secondary: #9ca3af;
+        --card-bg-color: #1f2937;
+        --card-border-color: #374151;
+        --form-bg-color: #374151;
+        --form-border-color: #4b5563;
+        --primary-color: #14b8a6; /* teal-500 */
+        --primary-color-hover: #0d9488; /* teal-600 */
+        --secondary-color: #6b7280;
+        --secondary-color-hover: #4b5563;
+        --danger-color: #dc2626;
+        --danger-color-hover: #b91c1c;
+        --btn-text-color: #f9fafb;
+        --select-arrow-color: #9ca3af;
+      }
+
+      body {
+        font-family: "Cairo", sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        transition: background-color 0.3s, color 0.3s;
+      }
+      .card {
+        background-color: var(--card-bg-color);
+        border: 1px solid var(--card-border-color);
+        transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+      }
+      .app-header {
+        background-color: var(--card-bg-color);
+        color: var(--text-color);
+        border-bottom: 1px solid var(--card-border-color);
+        transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+      }
+      .form-input,
+      .form-select,
+      .form-textarea {
+        background-color: var(--form-bg-color);
+        border: 1px solid var(--form-border-color);
+        color: var(--text-color);
+        transition: background-color 0.3s, border-color 0.3s, color 0.3s;
+      }
+      .form-select {
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+        background-position: left 0.5rem center;
+        background-repeat: no-repeat;
+        background-size: 1.5em 1.5em;
+        padding-right: 2.5rem;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
+      }
+      html.dark .form-select {
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+      }
+      html.dark ::-webkit-calendar-picker-indicator {
+        filter: invert(1);
+      }
+      ::placeholder {
+        color: #9ca3af;
+      }
+      html.dark ::placeholder {
+        color: #6b7280;
+      }
+
+      .btn {
+        transition: all 0.2s ease-in-out;
+      }
+      .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+          0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, #0d9488, #14b8a6);
+        color: var(--btn-text-color);
+      }
+      .btn-primary:hover {
+        background: linear-gradient(135deg, #0f766e, #0d9488);
+      }
+      .btn-secondary {
+        background-color: var(--secondary-color);
+        color: var(--btn-text-color);
+      }
+      .btn-secondary:hover {
+        background-color: var(--secondary-color-hover);
+      }
+      .btn-danger {
+        background-color: var(--danger-color);
+        color: var(--btn-text-color);
+      }
+      .btn-danger:hover {
+        background-color: var(--danger-color-hover);
+      }
+
+      .tabs-container {
+        display: flex;
+        background-color: var(--form-bg-color);
+        border-radius: 0.5rem;
+        padding: 0.25rem;
+        margin-bottom: 1rem;
+      }
+      .tab-btn {
+        flex: 1;
+        padding: 0.5rem 1rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        border-radius: 0.375rem;
+        transition: all 0.2s ease-in-out;
+        color: var(--text-color-secondary);
+        border: 2px solid transparent;
+      }
+      .tab-btn.active {
+        background-color: var(--card-bg-color);
+        color: var(--text-color);
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1),
+          0 1px 2px 0 rgba(0, 0, 0, 0.06);
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .animate-fade-in {
+        animation: fadeIn 0.3s ease-out forwards;
+      }
+
+      @keyframes pageEnter {
+        from { opacity: 0; transform: translateX(20px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+      @keyframes pageExit {
+        from { opacity: 1; transform: translateX(0); }
+        to { opacity: 0; transform: translateX(-20px); }
+      }
+      .animate-page-enter {
+        animation: pageEnter 0.3s ease-out forwards;
+      }
+      .animate-page-exit {
+        animation: pageExit 0.2s ease-in forwards;
+      }
+
+      .auth-divider {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+      .auth-divider::before,
+      .auth-divider::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background-color: var(--card-border-color);
+      }
+
+      .auth-decorative {
+        background: linear-gradient(135deg, #0d9488 0%, #0f766e 50%, #115e59 100%);
+        position: relative;
+        overflow: hidden;
+      }
+    </style>
+    <script>
+      // IIFE to avoid polluting global scope and apply theme before React loads
+      (function () {
+        try {
+          var settings = JSON.parse(localStorage.getItem("settings"));
+          if (settings && settings.theme === "dark") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {
+          // If settings are corrupted or not present, do nothing (default to light)
+          console.error("Could not parse theme settings from localStorage", e);
+        }
+      })();
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "react/": "https://aistudiocdn.com/react@^19.1.1/",
+          "react": "https://aistudiocdn.com/react@^19.1.1",
+          "react-dom/": "https://aistudiocdn.com/react-dom@^19.1.1/",
+          "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm",
+          "react-icons/": "https://aistudiocdn.com/react-icons@^5.5.0/"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="/index.css" />
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
