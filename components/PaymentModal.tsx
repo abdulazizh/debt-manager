@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Debt, Payment, Settings } from '../types';
 import { formatCurrency, formatDate } from '../utils/helpers';
+import { numericKeyboard } from '../utils/numericKeyboard';
 import type { Session } from '@supabase/supabase-js';
 import { nfcService } from '../utils/nfcService';
 import { Capacitor } from '@capacitor/core';
@@ -8,7 +9,7 @@ import { Capacitor } from '@capacitor/core';
 interface PaymentModalProps {
     isOpen: boolean;
     onClose: () => void;
-    debt: any; // Augmented debt object
+    debt: any;
     session: Session;
     settings: Settings;
     onAddPayment: (debtId: number, paymentData: { amount: number, notes?: string }) => Promise<boolean>;
@@ -28,7 +29,6 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
 
      useEffect(() => {
         if (isOpen) {
-            // Reset state when modal opens
             setAmount('');
             setNotes('');
             setReductionAmount('');
@@ -65,7 +65,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
         const paymentAmount = parseFloat(amount);
         if (!paymentAmount || paymentAmount <= 0) return;
         
-        if (paymentAmount > remainingAmount + 0.001) { // Add tolerance for float issues
+        if (paymentAmount > remainingAmount + 0.001) {
              alert('مبلغ الدفعة أكبر من المبلغ المتبقي.');
              return;
         }
@@ -157,8 +157,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
         return (
             <div key={p.id} className={`p-2.5 rounded-md flex justify-between items-start gap-2 transition-colors duration-300 ${isPending ? 'bg-yellow-50 dark:bg-yellow-900/20 border-l-2 border-yellow-400' : 'bg-gray-100 dark:bg-gray-800'}`}>
                 <div>
-                    <p className="font-semibold flex items-center gap-2">{formatCurrency(p.amount, settings)} <span className="text-xs font-normal text-gray-500 dark:text-gray-400 transition-colors duration-300">({paidBy} دفع)</span></p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">{formatDate(p.created_at)}</p>
+                    <p className="font-semibold flex items-center gap-2">{formatCurrency(p.amount, settings)} <span className="text-xs font-normal text-gray-600 dark:text-gray-400 transition-colors duration-300">({paidBy} دفع)</span></p>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">{formatDate(p.created_at)}</p>
                     {p.notes && <p className="text-xs mt-1 italic text-gray-600 dark:text-gray-300 transition-colors duration-300">"{p.notes}"</p>}
                     {isPending && <p className="text-xs font-semibold mt-1 text-yellow-600 dark:text-yellow-400 transition-colors duration-300">في انتظار التأكيد</p>}
                 </div>
@@ -170,7 +170,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
                     )}
                     {canDelete && (
                          <button onClick={() => onDeletePayment(p.id)} title="حذف الدفعة" className="p-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-gray-400 hover:text-red-500" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-gray-500 dark:text-gray-400 hover:text-red-500" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
                         </button>
                     )}
                 </div>
@@ -182,35 +182,39 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
     const canCreditorAct = isCurrentUserCreditor && ['active', 'personal_active'].includes(debt.status) && remainingAmount > 0;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4 animate-fade-in" onClick={onClose}>
-             <div className="card w-11/12 max-w-md p-5 rounded-lg shadow-xl flex flex-col" style={{maxHeight: '90vh'}} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-xl font-semibold mb-2">سجل الدفعات لـ "{debt.description}"</h3>
-                
-                <div className="grid grid-cols-2 gap-2 text-center text-sm p-3 rounded-lg bg-gray-100 dark:bg-gray-800 mb-4 transition-colors duration-300">
+        <div className="fixed inset-0 z-50 bg-[var(--bg-color)] flex flex-col animate-page-enter" style={{ direction: 'rtl' }}>
+            <div className="sticky top-0 z-10 bg-[var(--card-bg-color)] border-b border-[var(--card-border-color)] px-4 py-3 flex items-center gap-3">
+                <button type="button" onClick={onClose} className="text-2xl leading-none text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                    &#8594;
+                </button>
+                <h3 className="text-lg font-semibold truncate">سجل الدفعات لـ "{debt.description}"</h3>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+                <div className="grid grid-cols-2 gap-2 text-center text-sm p-3 rounded-lg bg-[var(--card-bg-color)] shadow-sm transition-colors duration-300">
                     <div>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">المبلغ الإجمالي</span>
+                        <span className="block text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">المبلغ الإجمالي</span>
                         <span className="font-bold">{formatCurrency(debt.amount, settings)}</span>
                     </div>
                      <div>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">المبلغ المتبقي</span>
+                        <span className="block text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">المبلغ المتبقي</span>
                         <span className="font-bold text-lg text-red-500 dark:text-red-400 transition-colors duration-300">{formatCurrency(remainingAmount, settings)}</span>
                     </div>
                      <div>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">المدفوع المؤكد</span>
+                        <span className="block text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">المدفوع المؤكد</span>
                         <span className="font-bold text-green-600 dark:text-green-500 transition-colors duration-300">{formatCurrency(totalConfirmed, settings)}</span>
                     </div>
                     {totalPending > 0 && 
                         <div>
-                            <span className="block text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">دفعات معلقة</span>
+                            <span className="block text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">دفعات معلقة</span>
                             <span className="font-bold text-yellow-600 dark:text-yellow-500 transition-colors duration-300">{formatCurrency(totalPending, settings)}</span>
                         </div>
                     }
                 </div>
 
-
-                <div className="flex-grow overflow-y-auto space-y-3 mb-4 pr-2 -mr-2">
+                <div className="space-y-3">
                     {debt.payments.length === 0 ? (
-                         <p className="text-center text-gray-500 dark:text-gray-400 py-4 transition-colors duration-300">لا توجد دفعات مسجلة.</p>
+                         <p className="text-center text-gray-600 dark:text-gray-400 py-8 transition-colors duration-300">لا توجد دفعات مسجلة.</p>
                     ) : (
                         [...debt.payments]
                             .sort((a: Payment, b: Payment) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -219,13 +223,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
                 </div>
                 
                 {canShowPaymentForm && !isCurrentUserCreditor && (
-                     <form onSubmit={handleAddPaymentSubmit} className="mt-auto border-t border-gray-200 dark:border-gray-700 pt-4 transition-colors duration-300">
+                     <form onSubmit={handleAddPaymentSubmit} className="border-t border-[var(--card-border-color)] pt-4 transition-colors duration-300">
                         <h4 className="text-md font-semibold mb-3">
                             إضافة دفعة جديدة
                         </h4>
                         <div className="space-y-3">
                             <div>
-                                <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="form-input w-full p-2.5 rounded-md" placeholder="مبلغ الدفعة" required min="0.01" step="any" max={remainingAmount} />
+                                <input type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={() => numericKeyboard.show("decimal")} className="form-input w-full p-2.5 rounded-md" placeholder="مبلغ الدفعة" required min="0.01" step="any" max={remainingAmount} />
                                 <div className="flex gap-2 mt-2">
                                     <button type="button" onClick={() => setAmount(String(remainingAmount))} className="flex-1 text-xs py-1 px-2 rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">تسديد المبلغ كاملاً</button>
                                     <button type="button" onClick={() => setAmount(String(remainingAmount / 2))} className="flex-1 text-xs py-1 px-2 rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">تسديد النصف</button>
@@ -247,13 +251,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
                 )}
                 
                 {canCreditorAct && (
-                     <div className="mt-4 border-t-2 border-dashed border-gray-300 dark:border-gray-600 pt-4 transition-colors duration-300">
+                     <div className="border-t-2 border-dashed border-gray-300 dark:border-gray-600 pt-4 transition-colors duration-300">
                         <h4 className="text-md font-semibold mb-3 text-center text-indigo-600 dark:text-indigo-400 transition-colors duration-300">إجراءات الدائن</h4>
                         <div className="space-y-4">
-                             <form onSubmit={handleAddPaymentSubmit} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg transition-colors duration-300">
+                             <form onSubmit={handleAddPaymentSubmit} className="p-3 bg-[var(--card-bg-color)] rounded-lg shadow-sm transition-colors duration-300">
                                  <label className="block mb-2 text-sm font-medium">تسجيل دفعة مستلمة</label>
                                  <div className="space-y-2">
-                                    <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="form-input w-full p-2.5 rounded-md" placeholder="المبلغ المستلم" required min="0.01" step="any" max={remainingAmount} />
+                                     <input type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={() => numericKeyboard.show("decimal")} className="form-input w-full p-2.5 rounded-md" placeholder="المبلغ المستلم" required min="0.01" step="any" max={remainingAmount} />
                                     <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="form-input w-full p-2.5 rounded-md" placeholder="ملاحظات (اختياري)" />
                                     <button type="submit" className="w-full btn bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-3 rounded-lg">تسجيل الدفعة</button>
                                  </div>
@@ -261,10 +265,10 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
                                     <p className="text-center text-sm text-green-600 p-2 rounded-lg mt-2 transition-colors duration-300">{addPaymentMessage}</p>
                                 )}
                             </form>
-                            <form onSubmit={handleReduceDebtSubmit} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg transition-colors duration-300">
+                            <form onSubmit={handleReduceDebtSubmit} className="p-3 bg-[var(--card-bg-color)] rounded-lg shadow-sm transition-colors duration-300">
                                  <label htmlFor="reductionAmount" className="block mb-2 text-sm font-medium">إسقاط جزء من الدين</label>
                                  <div className="flex gap-2">
-                                     <input type="number" id="reductionAmount" value={reductionAmount} onChange={(e) => setReductionAmount(e.target.value)} className="form-input flex-grow p-2 rounded-md" placeholder="المبلغ المراد إسقاطه" required min="0.01" step="any" max={remainingAmount - 0.01} />
+                                     <input type="number" inputMode="decimal" id="reductionAmount" value={reductionAmount} onChange={(e) => setReductionAmount(e.target.value)} onFocus={() => numericKeyboard.show("decimal")} className="form-input flex-grow p-2 rounded-md" placeholder="المبلغ المراد إسقاطه" required min="0.01" step="any" max={remainingAmount - 0.01} />
                                      <button type="submit" className="btn bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold py-2 px-3 rounded-lg">تخفيض الدين</button>
                                  </div>
                             </form>
@@ -288,8 +292,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, debt, sess
                          )}
                      </div>
                  )}
-               
-                <button type="button" onClick={onClose} className="btn btn-secondary w-full mt-4 font-semibold py-2 px-4 rounded-lg">إغلاق</button>
+                
+                <button type="button" onClick={onClose} className="w-full btn btn-secondary font-semibold py-2.5 px-4 rounded-lg">إغلاق</button>
             </div>
         </div>
     );

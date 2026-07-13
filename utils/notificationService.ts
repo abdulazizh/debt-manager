@@ -1,4 +1,5 @@
 import { PushNotifications } from "@capacitor/push-notifications";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "../supabaseClient";
 
@@ -14,6 +15,24 @@ export const notificationService = {
     const permStatus = await PushNotifications.checkPermissions();
     if (permStatus.receive === "prompt") {
       await PushNotifications.requestPermissions();
+    }
+
+    // Initialize local notifications for due date reminders
+    try {
+      await LocalNotifications.requestPermissions();
+      await LocalNotifications.createChannel({
+        id: 'debt_reminders',
+        name: 'تذكيرات الديون',
+        description: 'تذكيرات للديون المستحقة والقادمة',
+        importance: 4,
+        visibility: 1,
+        sound: 'default',
+        vibration: true,
+        lights: true,
+        lightColor: '#2196F3',
+      });
+    } catch (error) {
+      console.error('Failed to initialize local notifications:', error);
     }
 
     await PushNotifications.register();
@@ -38,6 +57,19 @@ export const notificationService = {
       }
     });
 
+    // Handle local notification actions
+    LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
+      const data = notification.notification.extra;
+      if (onNotificationTap && data?.type === 'debt_reminder') {
+        onNotificationTap({
+          type: 'debt_reminder',
+          notification_id: data.notification_id || "",
+          related_debt_id: data.debtId || "",
+          related_payment_id: data.related_payment_id || "",
+        });
+      }
+    });
+
     PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
       const data = notification.notification.data as Record<string, string>;
       if (onNotificationTap && data?.type) {
@@ -51,6 +83,49 @@ export const notificationService = {
     });
   },
 
+  // Schedule a debt reminder notification
+  async scheduleDebtReminder(
+    debtId: number,
+    title: string,
+    body: string,
+    scheduleAt: Date,
+    extraData?: Record<string, string>
+  ) {
+    if (!Capacitor.isNativePlatform()) return;
+
+    try {
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: debtId,
+          title,
+          body,
+          schedule: { at: scheduleAt },
+          extra: {
+            type: 'debt_reminder',
+            debtId: debtId.toString(),
+            ...extraData
+          },
+          smallIcon: 'ic_stat_icon',
+          iconColor: '#2196F3',
+          sound: 'default',
+          channelId: 'debt_reminders',
+        }]
+      });
+    } catch (error) {
+      console.error('Failed to schedule local notification:', error);
+    }
+  },
+
+  // Cancel a scheduled debt reminder
+  async cancelDebtReminder(debtId: number): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await LocalNotifications.cancel({ notifications: [{ id: debtId }] });
+    } catch (error) {
+      console.error('Failed to cancel local notification:', error);
+    }
+  },
+
   async cleanup() {
     if (!Capacitor.isNativePlatform()) return;
     try {
@@ -61,6 +136,5 @@ export const notificationService = {
     } catch {
       // Ignore cleanup errors
     }
-    onNotificationTap = null;
   },
 };

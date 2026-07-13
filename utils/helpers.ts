@@ -141,3 +141,22 @@ export const getPhoneVariationsForSearch = (phoneNumber: string): string[] => {
         localPart,           // Local without leading zero: 7712345678
     ]));
 };
+
+
+/**
+ * Sanitizes a string intended to represent a monetary amount.
+ * Keeps only digits and a single decimal point, removing any other characters
+ * (letters, symbols, extra decimal points, spaces, etc.).
+ * @param value The raw input string from an amount field.
+ * @returns A cleaned string containing only digits and at most one decimal point.
+ */
+export const sanitizeAmount = (value: string): string => {
+    // Remove anything that is not a digit or a decimal point
+    let cleaned = value.replace(/[^0-9.]/g, '');
+    // Ensure at most one decimal point (e.g., "1.2.3" -> "1.23")
+    const parts = cleaned.split('.');
+    if (parts.length > 2) {
+        cleaned = parts[0] + '.' + parts.slice(1).join('');
+    }
+    return cleaned;
+};

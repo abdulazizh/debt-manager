@@ -14,6 +14,7 @@ interface DebtItemProps {
     onWhatsAppReminder: (debt: Debt) => void;
     onCancel: (debtId: number) => void;
     onResend: (debtId: number) => void;
+    onSendWhatsAppInvite?: (debt: any) => void;
     onAcceptViaNFC?: (debtId: number) => void;
     onScanViaNFC?: (debtId: number) => void;
 }
@@ -46,7 +47,7 @@ const StatusBadge: React.FC<{ status: DebtStatus }> = ({ status }) => {
 };
 
 
-const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, onArchive, onPayments, onWhatsAppReminder, onCancel, onResend, onAcceptViaNFC, onScanViaNFC }) => {
+const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, onArchive, onPayments, onWhatsAppReminder, onCancel, onResend, onSendWhatsAppInvite, onAcceptViaNFC, onScanViaNFC }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     
     // Derived properties from the new unified debt object
@@ -66,6 +67,7 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
         canBeCanceled,
         canBeResent
     } = debt;
+    const isPendingSync = debt._isPendingSync === true;
 
     const isOwedToMe = type === 'to-me';
     const amountColor = isOwedToMe ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400';
@@ -100,7 +102,7 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
                     <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-md truncate flex items-center gap-2">
                             {isShared && 
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-500 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-blue-500 dark:text-blue-400 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                     <title>دين مشترك</title>
                                     <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
                                 </svg>
@@ -108,11 +110,16 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
                             {mainText}
                         </h3>
                         {debt.status && <StatusBadge status={debt.status} />}
+                        {isPendingSync && (
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                ⏳ قيد المزامنة
+                            </span>
+                        )}
                     </div>
-                     {isShared && <p className="text-sm text-gray-500 dark:text-gray-400 truncate transition-colors duration-300">{debt.description}</p>}
+                     {isShared && <p className="text-sm text-gray-600 dark:text-gray-400 truncate transition-colors duration-300">{debt.description}</p>}
                     
                     {debt.due_date && remainingAmount > 0 && (
-                        <div className={`mt-1 text-xs font-semibold transition-colors duration-300 ${isOverdue ? 'text-yellow-600 dark:text-yellow-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                        <div className={`mt-1 text-xs font-semibold transition-colors duration-300 ${isOverdue ? 'text-yellow-600 dark:text-yellow-400' : 'text-gray-600 dark:text-gray-400'}`}>
                             {isOverdue ? `مستحق منذ ${days} يوم` : `مستحق خلال ${days} يوم`}
                         </div>
                     )}
@@ -129,7 +136,7 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
                     <p className={`font-bold text-lg ${amountColor} transition-colors duration-300`}>
                         {formatCurrency(remainingAmount, settings)}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 -mt-1 transition-colors duration-300">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 -mt-1 transition-colors duration-300">
                         المتبقي
                     </p>
                 </div>
@@ -138,7 +145,7 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
             {/* --- Expanded Section --- */}
             {isExpanded && (
                 <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 animate-fade-in transition-colors duration-300">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-gray-500 dark:text-gray-400 mb-4 transition-colors duration-300">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-gray-400 mb-4 transition-colors duration-300">
                        <p><strong>المبلغ الإجمالي:</strong> {formatCurrency(debt.amount, settings)}</p>
                        <p><strong>المبلغ المدفوع:</strong> {formatCurrency(totalPaid, settings)}</p>
                        {debt.created_at && <p><strong>تاريخ الإنشاء:</strong> {formatDate(debt.created_at)}</p>}
@@ -167,6 +174,12 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
                                         إعادة إرسال
                                     </button>
                                 )}
+                                {otherPartyPhone && onSendWhatsAppInvite && (
+                                    <button onClick={(e) => handleActionClick(e, () => onSendWhatsAppInvite(debt))} className="flex items-center gap-1.5 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/40 dark:text-green-300 dark:hover:bg-green-900/60">
+                                        <WhatsAppIcon />
+                                        <span>إرسال عبر واتساب</span>
+                                    </button>
+                                )}
                                 {debt.status === 'pending_acceptance' && isCreator && Capacitor.isNativePlatform() && onScanViaNFC && (
                                     <button onClick={(e) => handleActionClick(e, () => onScanViaNFC(debt.id))} className="btn bg-teal-500 hover:bg-teal-600 text-white text-xs font-semibold py-1.5 px-4 rounded-lg flex items-center gap-1">
                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a2 2 0 01-2-2V5a2 2 0 012-2h10a2 2 0 012 2v14a2 2 0 01-2 2H7z"/></svg>
@@ -193,6 +206,13 @@ const DebtItem: React.FC<DebtItemProps> = ({ debt, session, settings, onEdit, on
                                  <button onClick={(e) => handleActionClick(e, () => onEdit(debt))} className="flex items-center gap-1.5 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600">
                                     <EditIcon/>
                                     <span>تعديل</span>
+                                </button>
+                            )}
+
+                            {isShared && remainingAmount > 0 && Capacitor.isNativePlatform() && (
+                                <button onClick={(e) => handleActionClick(e, () => onPayments(debt))} className="flex items-center gap-1.5 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors bg-teal-100 text-teal-700 hover:bg-teal-200 dark:bg-teal-900/40 dark:text-teal-300 dark:hover:bg-teal-900/60">
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a2 2 0 01-2-2V5a2 2 0 012-2h10a2 2 0 012 2v14a2 2 0 01-2 2H7z"/></svg>
+                                    <span>NFC</span>
                                 </button>
                             )}
 

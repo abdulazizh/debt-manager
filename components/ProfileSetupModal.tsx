@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { supabase } from "../supabaseClient";
 import { formatIraqiPhoneNumber } from "../utils/helpers";
+import { numericKeyboard } from "../utils/numericKeyboard";
 
 interface ProfileSetupModalProps {
   defaultName?: string;
   missingFields: string[];
   onComplete: () => void;
+  onSkip?: () => void;
 }
 
 const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, missingFields, onComplete }) => {
@@ -37,8 +39,17 @@ const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, miss
       }
     }
 
+    await saveProfile(fullName.trim(), formattedPhone, false);
+    onComplete();
+  };
 
+  const handleSkip = async () => {
+    setError(null);
+    await saveProfile(needsName ? fullName.trim() : undefined, null, true);
+    if (onSkip) onSkip();
+  };
 
+  const saveProfile = async (nameToSave: string | undefined, phoneToSave: string | null, isSkip: boolean) => {
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -47,10 +58,10 @@ const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, miss
       const updates: Record<string, unknown> = {
         updated_at: new Date().toISOString(),
       };
-      if (needsName) updates.full_name = fullName.trim();
-      if (formattedPhone) updates.phone = formattedPhone;
+      if (nameToSave) updates.full_name = nameToSave;
+      if (phoneToSave) updates.phone = phoneToSave;
 
-      if (needsName || formattedPhone) {
+      if (nameToSave || phoneToSave) {
         const { error: upsertError } = await supabase.from("profiles").upsert({
           id: user.id,
           ...updates,
@@ -59,7 +70,7 @@ const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, miss
       }
 
       const meta: Record<string, string> = {};
-      if (needsName) meta.full_name = fullName.trim();
+      if (nameToSave) meta.full_name = nameToSave;
       if (needsEmail && email.trim()) meta.email = email.trim();
 
       if (Object.keys(meta).length > 0) {
@@ -67,9 +78,22 @@ const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, miss
         if (metaError) throw metaError;
       }
 
-      onComplete();
+      if (phoneToSave && !isSkip) {
+        supabase.functions.invoke("link-pending-debts", {
+          body: {
+            record: {
+              id: user.id,
+              phone: phoneToSave,
+              user_metadata: { full_name: nameToSave || undefined },
+            },
+          },
+        }).then(({ error: linkError }) => {
+          if (linkError) console.error("Failed to link pending debts:", linkError);
+        });
+      }
     } catch (err: any) {
       setError(err.error_description || err.message);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -134,9 +158,10 @@ const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, miss
                 رقم الهاتف <span className="text-red-500">*</span>
               </label>
               <input
-                type="tel"
+                type="tel" inputMode="numeric"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                onFocus={() => numericKeyboard.show("phone")}
                 required
                 className="form-input w-full p-3 rounded-xl text-left"
                 placeholder="+9647712345678"
@@ -177,6 +202,16 @@ const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({ defaultName, miss
           >
             {loading ? "جاري الحفظ..." : "حفظ"}
           </button>
+          {onSkip && (
+            <button
+              type="button"
+              onClick={handleSkip}
+              disabled={loading}
+              className="btn btn-secondary w-full font-semibold py-3 px-4 rounded-xl"
+            >
+              لاحقاً
+            </button>
+          )}
         </form>
       </div>
     </div>

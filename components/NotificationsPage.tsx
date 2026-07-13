@@ -46,7 +46,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
         <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-2">
           {notifications.length === 0 ? (
-            <p className="text-center text-gray-500 dark:text-gray-400 py-12 transition-colors duration-300">
+            <p className="text-center text-gray-600 dark:text-gray-400 py-12 transition-colors duration-300">
               لا توجد إشعارات بعد.
             </p>
           ) : (
@@ -100,7 +100,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({
                       </button>
                     </div>
                   )}
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 text-left pointer-events-none transition-colors duration-300">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-left pointer-events-none transition-colors duration-300">
                   {new Date(n.created_at).toLocaleString("ar-EG", {
                     dateStyle: "medium",
                     timeStyle: "short",

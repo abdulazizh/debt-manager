@@ -1,0 +1,23 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "تعديل دين موجود - تغيير مبلغ الدين",
+  "description": "يستخدم حساب الاختبار: abdulaziz.h.marie@gmail.com / letmego01.",
+  "planSteps": [
+    { "type": "action", "description": "افتح التطبيق" },
+    { "type": "action", "description": "انتظر 3 ثوان" },
+    { "type": "action", "description": "اكتب البريد الإلكتروني abdulaziz.h.marie@gmail.com في حقل البريد" },
+    { "type": "action", "description": "اكتب كلمة المرور letmego01 في حقل كلمة المرور" },
+    { "type": "action", "description": "اضغط على زر تسجيل الدخول" },
+    { "type": "action", "description": "انتظر 5 ثوان لظهور لوحة التحكم" },
+    { "type": "assertion", "description": "تأكد من ظهور بطاقات الديون" },
+    { "type": "action", "description": "اضغط على أول بطاقة دين لتوسيعها" },
+    { "type": "action", "description": "انتظر ثانيتين" },
+    { "type": "action", "description": "اضغط على زر تعديل الموجود في القسم الموسع للدين" },
+    { "type": "action", "description": "انتظر ثانيتين لفتح مودال تعديل الدين" },
+    { "type": "action", "description": "غير المبلغ إلى 75000 في حقل المبلغ" },
+    { "type": "action", "description": "اضغط على زر حفظ" },
+    { "type": "action", "description": "انتظر 4 ثوان" },
+    { "type": "assertion", "description": "تأكد من بقاء الصفحة في لوحة التحكم مع ظهور الديون" }
+  ]
+}

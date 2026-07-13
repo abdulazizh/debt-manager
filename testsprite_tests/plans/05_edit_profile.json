@@ -1,0 +1,21 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "تعديل الملف الشخصي - تغيير الاسم",
+  "description": "يستخدم حساب الاختبار: abdulaziz.h.marie@gmail.com / letmego01.",
+  "planSteps": [
+    { "type": "action", "description": "افتح التطبيق" },
+    { "type": "action", "description": "انتظر 3 ثوان" },
+    { "type": "action", "description": "اكتب البريد الإلكتروني abdulaziz.h.marie@gmail.com في حقل البريد" },
+    { "type": "action", "description": "اكتب كلمة المرور letmego01 في حقل كلمة المرور" },
+    { "type": "action", "description": "اضغط على زر تسجيل الدخول" },
+    { "type": "action", "description": "انتظر 5 ثوان لظهور لوحة التحكم" },
+    { "type": "assertion", "description": "تأكد من ظهور بطاقات الديون" },
+    { "type": "action", "description": "اضغط على زر الإعدادات أو صورة المستخدم لفتح الملف الشخصي" },
+    { "type": "action", "description": "انتظر ثانيتين" },
+    { "type": "action", "description": "غير الاسم الكامل إلى TestSprite Updated في حقل الاسم" },
+    { "type": "action", "description": "اضغط على زر حفظ التغييرات" },
+    { "type": "action", "description": "انتظر 3 ثوان" },
+    { "type": "assertion", "description": "تأكد من ظهور رسالة تأكيد حفظ الملف الشخصي" }
+  ]
+}

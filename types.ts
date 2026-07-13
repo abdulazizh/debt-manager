@@ -44,6 +44,19 @@ export interface Debt {
     debt_participants: Participant[];
 }
 
+export interface ReminderPreferences {
+    enabled: boolean;
+    daysBeforeDue: number; // Days before due date to send reminder (e.g., 3, 1, 0)
+    time: string; // Time of day to send reminder (HH:mm format)
+    includeOverdue: boolean; // Also notify for overdue debts
+    notifyOnDueDate: boolean; // Notify on the due date itself
+    notificationTypes: {
+        push: boolean; // Local push notification
+        inApp: boolean; // In-app notification
+        whatsapp: boolean; // WhatsApp reminder (if enabled)
+    };
+}
+
 export interface Settings {
     showDecimals: boolean;
     currency: string;
@@ -52,6 +65,7 @@ export interface Settings {
     notificationMessageTemplate: string;
     whatsappReminderTemplate: string; // Added for custom WhatsApp reminders
     groupNotifications: boolean;
+    reminderPreferences: ReminderPreferences;
 }
 
 export interface Notification {
@@ -104,6 +118,47 @@ export interface QRDebtData {
 }
 
 export type QRData = QRProfileData | QRDebtData;
+
+// Offline/sync types
+export type PendingOperationType = 'create_debt' | 'update_debt' | 'add_payment' | 'change_debt_status' | 'delete_debt';
+
+export interface PendingSyncOperation {
+  id: string;
+  type: PendingOperationType;
+  data: {
+    description?: string;
+    phone?: string;
+    amount?: number;
+    dueDate?: string;
+    notes?: string;
+    debtDirection?: 'to-me' | 'by-me';
+    debtId?: number;
+    paymentAmount?: number;
+    paymentNotes?: string;
+    paymentIsCreditor?: boolean;
+    newStatus?: string;
+  };
+  localId: string;
+  createdAt: string;
+  retryCount: number;
+  lastError?: string;
+}
+
+export interface LocalPendingDebt {
+  id: number;
+  created_at: string;
+  description: string;
+  amount: number;
+  due_date: string;
+  notes?: string;
+  status: DebtStatus;
+  creator_id: string;
+  is_settlement: boolean;
+  payments: Payment[];
+  debt_participants: Participant[];
+  _isPendingSync: true;
+  _pendingOpId: string;
+}
 
 // Legacy types no longer in use
 export type SupabaseProfile = Profile; // for backwards compatibility in some components

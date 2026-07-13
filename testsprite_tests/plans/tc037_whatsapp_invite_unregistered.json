@@ -1,0 +1,23 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "TC037 - إرسال دعوة واتساب لشخص غير مسجل عند إنشاء دين مشترك",
+  "description": "يتحقق من أنه عند إنشاء دين مشترك مع رقم هاتف غير مسجل في النظام، يقوم التطبيق تلقائياً بإرسال دعوة واتساب لذلك الرقم عبر دالة send-invitation، ولا تظهر رسالة خطأ بعد حفظ الدين.",
+  "planSteps": [
+    { "type": "action", "description": "افتح صفحة /auth" },
+    { "type": "action", "description": "اكتب البريد الإلكتروني abdulaziz.h.marie@gmail.com في حقل #loginEmail" },
+    { "type": "action", "description": "اكتب كلمة المرور letmego01 في حقل #loginPassword" },
+    { "type": "action", "description": "اضغط على زر تسجيل الدخول" },
+    { "type": "assertion", "description": "تحقق من أن لوحة التحكم الرئيسية ظهرت بنجاح" },
+    { "type": "action", "description": "اضغط على زر إضافة دين جديد لفتح مودال إضافة الدين" },
+    { "type": "action", "description": "اكتب وصفاً للدين مثل 'اختبار دعوة واتساب' في حقل الوصف" },
+    { "type": "action", "description": "اكتب المبلغ 50000 في حقل المبلغ" },
+    { "type": "action", "description": "اختر تاريخ استحقاق مستقبلي" },
+    { "type": "action", "description": "اكتب رقم هاتف غير مسجل في النظام مثل 07708244955 في حقل رقم هاتف الطرف الآخر" },
+    { "type": "action", "description": "اختر اتجاه الدين (أنا الدائن - المبلغ لي)" },
+    { "type": "action", "description": "احفظ الدين بالنقر على زر الحفظ أو الإضافة" },
+    { "type": "assertion", "description": "تحقق من ظهور رسالة نجاح تؤكد إنشاء الدين" },
+    { "type": "assertion", "description": "تحقق من أن الدين الجديد ظهر في قائمة الديون النشطة" },
+    { "type": "assertion", "description": "تحقق من ظهور رسالة نجاح تؤكد إرسال دعوة واتساب 'تم إرسال دعوة واتساب للطرف الآخر بنجاح.'" }
+  ]
+}

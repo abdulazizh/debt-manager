@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -55,7 +60,9 @@
 
     <!-- Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
 
     <!-- Android 15 Enhanced Media Permissions -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -69,4 +76,7 @@
     <!-- ميزات الأجهزة المدعومة لـ 16KB optimization -->
     <uses-feature android:name="android.hardware.vulkan.level" android:version="1" android:required="false" />
     <uses-feature android:name="android.hardware.vulkan.compute" android:version="0" android:required="false" />
+
+    <!-- NFC (اختياري - للتطبيقات التي لا تحتاج NFC إلزامياً) -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 </manifest>

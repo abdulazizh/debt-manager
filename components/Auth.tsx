@@ -4,8 +4,11 @@ import { GoEye, GoEyeClosed, GoCheck, GoX } from "react-icons/go";
 import { FcGoogle } from "react-icons/fc";
 import { FaWhatsapp } from "react-icons/fa";
 import { formatIraqiPhoneNumber, getPhoneVariationsForSearch } from "../utils/helpers";
+import { numericKeyboard } from "../utils/numericKeyboard";
 import { Capacitor } from "@capacitor/core";
-import { Browser } from "@capacitor/browser";
+import { SocialLogin } from "@capgo/capacitor-social-login";
+import type { GoogleLoginResponseOnline } from "@capgo/capacitor-social-login";
+import { getNonce } from "../utils/auth";
 import OTPInput from "./OTPInput";
 
 const Auth: React.FC = () => {
@@ -42,7 +45,9 @@ const Auth: React.FC = () => {
   const timerRef = useRef<ReturnType<typeof setInterval>>();
 
   useEffect(() => {
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
   }, []);
 
   const startResendTimer = () => {
@@ -128,23 +133,53 @@ const Auth: React.FC = () => {
     setError(null);
     setSuccess(null);
     try {
-      const isNative = Capacitor.isNativePlatform();
-      const redirectTo = isNative ? "https://abdulazizh.github.io/debt-manager/callback.html" : window.location.origin;
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo, skipBrowserRedirect: true },
-      });
-      if (error) throw error;
-      if (data?.url) {
-        if (isNative) {
-          await Browser.open({ url: data.url });
-        } else {
+      if (Capacitor.isNativePlatform()) {
+        const { rawNonce, nonceDigest } = await getNonce();
+
+        await SocialLogin.initialize({
+          google: {
+            webClientId: "430921616447-mqplij6109mpscq6nevmvv6g8n9qnh8g.apps.googleusercontent.com",
+            mode: "online",
+          },
+        });
+
+        const response = await SocialLogin.login({
+          provider: "google",
+          options: {
+            scopes: ["email", "profile"],
+            nonce: nonceDigest,
+          },
+        });
+
+        if (response.result.responseType !== "online") {
+          throw new Error("فشل الحصول على رمز الدخول من Google");
+        }
+
+        const googleResult = response.result as GoogleLoginResponseOnline;
+        if (!googleResult.idToken) {
+          throw new Error("فشل الحصول على رمز الدخول من Google");
+        }
+
+        const { error } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: googleResult.idToken,
+          nonce: rawNonce,
+        });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: "https://abdulazizh.github.io/debt-manager/callback.html",
+          },
+        });
+        if (error) throw error;
+        if (data?.url) {
           window.location.href = data.url;
         }
       }
     } catch (err: any) {
-      setError(err.error_description || err.message);
-    } finally {
+      setError(err.message || "فشل تسجيل الدخول عبر Google");
       setLoading(false);
     }
   };
@@ -362,7 +397,7 @@ const Auth: React.FC = () => {
                     </div>
                     <div>
                       <label className="block mb-1.5 text-sm font-medium" style={{ color: "var(--text-color-secondary)" }}>رقم الهاتف</label>
-                      <input type="tel" value={registerPhone} onChange={(e) => setRegisterPhone(e.target.value)} required
+                       <input type="tel" inputMode="numeric" value={registerPhone} onChange={(e) => setRegisterPhone(e.target.value)} onFocus={() => numericKeyboard.show("phone")} required
                         className="form-input w-full p-3 rounded-xl text-left" placeholder="+9647712345678" dir="ltr" />
                       <p className="mt-1 text-xs" style={{ color: "var(--text-color-secondary)" }}>رقم هاتف عراقي (07... أو +9647...)</p>
                     </div>
@@ -456,7 +491,7 @@ const Auth: React.FC = () => {
                         رقم الهاتف
                       </label>
                       <input
-                        type="tel" value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} required
+                        type="tel" inputMode="numeric" value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} onFocus={() => numericKeyboard.show("phone")} required
                         className="form-input w-full p-3 rounded-xl text-left" placeholder="+9647712345678" dir="ltr"
                       />
                       <p className="mt-1 text-xs" style={{ color: "var(--text-color-secondary)" }}>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { SupabaseProfile, Profile } from '../types';
 import { supabase } from '../supabaseClient';
 import { encodeProfileQR } from '../utils/qrUtils';
+import { numericKeyboard } from '../utils/numericKeyboard';
 import QRCodeModal from './QRCodeModal';
 import { Capacitor } from '@capacitor/core';
 
@@ -142,7 +143,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onGoBack, profile, onSave, on
                                 <div>
                                     <label htmlFor="email" className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">البريد الإلكتروني (اختياري)</label>
                                     <input type="email" id="email" value={email} onChange={(e) => setEmail(e.target.value)} className="form-input w-full p-2.5 rounded-md" />
-                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">سيتم إرسال رابط تأكيد عند تغيير البريد الإلكتروني.</p>
+                                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">سيتم إرسال رابط تأكيد عند تغيير البريد الإلكتروني.</p>
                                 </div>
                                 <div>
                                     <label htmlFor="full-name" className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">الاسم الكامل</label>
@@ -150,8 +151,8 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onGoBack, profile, onSave, on
                                 </div>
                                  <div>
                                     <label htmlFor="phone" className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">رقم الهاتف</label>
-                                    <input type="tel" id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="form-input w-full p-2.5 rounded-md" placeholder="مثال: +9647712345678" required />
-                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">سيتم استخدام رقم هاتفك للديون المشتركة.</p>
+                                     <input type="tel" inputMode="numeric" id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} onFocus={() => numericKeyboard.show("phone")} className="form-input w-full p-2.5 rounded-md" placeholder="مثال: +9647712345678" />
+                                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">سيتم استخدام رقم هاتفك للديون المشتركة.</p>
                                 </div>
                                 <div>
                                     <label htmlFor="username" className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">اسم المستخدم (اختياري)</label>

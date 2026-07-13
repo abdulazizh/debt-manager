@@ -93,7 +93,7 @@ const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, mode, qrData
             <div className="bg-white p-4 rounded-lg">
               <QRCodeSVG value={qrData} size={220} level="M" />
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+            <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
               اطلب من الطرف الآخر مسح هذا الرمز باستخدام التطبيق
             </p>
           </div>
@@ -115,7 +115,7 @@ const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, mode, qrData
               </div>
             )}
             <div className="w-full border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 text-center">أو أدخل البيانات يدوياً:</p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mb-2 text-center">أو أدخل البيانات يدوياً:</p>
               <input type="text" value={manualInput} onChange={(e) => setManualInput(e.target.value)} placeholder="الصق محتوى رمز QR هنا..." className="form-input w-full p-2 rounded-md text-sm mb-2" />
               <button onClick={handleManualSubmit} disabled={!manualInput} className="btn btn-secondary w-full font-semibold py-2 px-4 rounded-lg disabled:opacity-50">
                 تأكيد
@@ -124,7 +124,7 @@ const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, mode, qrData
           </div>
         )}
 
-        {error && <p className="text-sm text-red-500 text-center mt-3">{error}</p>}
+        {error && <p className="text-sm text-red-600 dark:text-red-400 text-center mt-3">{error}</p>}
 
         <button onClick={onClose} className="btn btn-secondary w-full mt-4 font-semibold py-2 px-4 rounded-lg">
           إغلاق

@@ -120,7 +120,30 @@ serve(async (req) => {
       userId = user.id;
     }
 
-    // 3. Return credentials for client to sign in
+    // 3. Link pending debts for this phone number
+    try {
+      await fetch(
+        `${supabaseUrl}/functions/v1/link-pending-debts`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${serviceRoleKey}`,
+          },
+          body: JSON.stringify({
+            record: {
+              id: userId,
+              phone,
+              user_metadata: { full_name: full_name || null },
+            },
+          }),
+        },
+      );
+    } catch (linkError) {
+      console.error("Failed to link pending debts:", linkError);
+    }
+
+    // 4. Return credentials for client to sign in
     return new Response(
       JSON.stringify({ email, password, is_new: isNewUser }),
       {

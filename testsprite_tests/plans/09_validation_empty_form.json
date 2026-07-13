@@ -1,0 +1,20 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "محاولة إضافة دين بدون وصف - اختبار التحقق",
+  "description": "يستخدم حساب الاختبار: abdulaziz.h.marie@gmail.com / letmego01. هذا اختبار سلبي للتأكد من ظهور رسالة خطأ عند محاولة حفظ دين بدون بيانات.",
+  "planSteps": [
+    { "type": "action", "description": "افتح التطبيق" },
+    { "type": "action", "description": "انتظر 3 ثوان" },
+    { "type": "action", "description": "اكتب البريد الإلكتروني abdulaziz.h.marie@gmail.com في حقل البريد" },
+    { "type": "action", "description": "اكتب كلمة المرور letmego01 في حقل كلمة المرور" },
+    { "type": "action", "description": "اضغط على زر تسجيل الدخول" },
+    { "type": "action", "description": "انتظر 5 ثوان لظهور لوحة التحكم" },
+    { "type": "assertion", "description": "تأكد من ظهور بطاقات الديون" },
+    { "type": "action", "description": "اضغط على زر إضافة دين جديد" },
+    { "type": "action", "description": "انتظر ثانيتين" },
+    { "type": "action", "description": "اضغط على زر حفظ مباشرة بدون ملء أي حقول" },
+    { "type": "action", "description": "انتظر ثانيتين" },
+    { "type": "assertion", "description": "تأكد من ظهور رسالة خطأ أو بقاء المودال مفتوحاً وعدم إضافة الدين" }
+  ]
+}

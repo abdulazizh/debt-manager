@@ -70,7 +70,7 @@ const SettlementPage: React.FC<SettlementPageProps> = ({ debts, onGoBack, onSett
                     ))}
                 </div>
             ) : (
-                <p className="text-center text-gray-500 dark:text-gray-400 py-12 transition-colors duration-300">لا يوجد أشخاص لديهم ديون متبادلة لتسويتها حاليًا.</p>
+                <p className="text-center text-gray-600 dark:text-gray-400 py-12 transition-colors duration-300">لا يوجد أشخاص لديهم ديون متبادلة لتسويتها حاليًا.</p>
             )}
         </>
     );
@@ -95,7 +95,7 @@ const SettlementPage: React.FC<SettlementPageProps> = ({ debts, onGoBack, onSett
             <div className="animate-fade-in">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-bold">تسوية مع: {candidate.name}</h3>
-                    <button onClick={() => setSelectedPersonIdentifier(null)} className="text-sm font-semibold text-blue-500 hover:underline">&larr; العودة لاختيار شخص آخر</button>
+                    <button onClick={() => setSelectedPersonIdentifier(null)} className="text-sm font-semibold text-blue-500 dark:text-blue-400 hover:underline">&larr; العودة لاختيار شخص آخر</button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -134,7 +134,7 @@ const SettlementPage: React.FC<SettlementPageProps> = ({ debts, onGoBack, onSett
                         {netBalance > 0 ? `مستحق لك من ${candidate.name}` : netBalance < 0 ? `مستحق لـ ${candidate.name} منك` : 'تمت تسوية جميع الديون بينكما'}
                     </p>
                 </div>
-                 <div className="mt-6 text-xs text-center text-gray-500 dark:text-gray-400 transition-colors duration-300">
+                 <div className="mt-6 text-xs text-center text-gray-600 dark:text-gray-400 transition-colors duration-300">
                     <p>عند تنفيذ التسوية، سيتم أرشفة جميع الديون الحالية مع هذا الشخص، وسيتم إنشاء دين واحد جديد بالمبلغ الصافي إن وجد.</p>
                 </div>
 

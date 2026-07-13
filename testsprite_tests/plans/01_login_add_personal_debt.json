@@ -1,0 +1,23 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "تسجيل دخول بحساب اختبار حقيقي ثم إضافة دين شخصي",
+  "description": "يستخدم هذا الاختبار حساب اختبار حقيقي على Supabase: البريد الإلكتروني هو abdulaziz.h.marie@gmail.com وكلمة المرور هي letmego01. يجب استخدام هذه البيانات بالضبط عند ملء نموذج تسجيل الدخول. لا تستخدم example@gmail.com أو password123.",
+  "planSteps": [
+    { "type": "action", "description": "فتح صفحة التطبيق الرئيسية" },
+    { "type": "action", "description": "الانتظار 3 ثوان حتى تتحمل الواجهة" },
+    { "type": "action", "description": "كتابة البريد الإلكتروني abdulaziz.h.marie@gmail.com في حقل البريد" },
+    { "type": "action", "description": "كتابة كلمة المرور letmego01 في حقل كلمة المرور" },
+    { "type": "action", "description": "النقر على زر تسجيل الدخول" },
+    { "type": "action", "description": "الانتظار 5 ثوان حتى تظهر لوحة التحكم" },
+    { "type": "assertion", "description": "التأكد من ظهور بطاقات قائمة الديون" },
+    { "type": "action", "description": "النقر على زر إضافة دين جديد (الزر العائم FAB)" },
+    { "type": "action", "description": "الانتظار 2 ثانية حتى يفتح مودال إضافة الدين" },
+    { "type": "action", "description": "كتابة 'دين اختبار من TestSprite' في وصف الدين" },
+    { "type": "action", "description": "كتابة المبلغ 50000 في حقل المبلغ" },
+    { "type": "action", "description": "كتابة تاريخ 2026-08-15 في حقل تاريخ الاستحقاق" },
+    { "type": "action", "description": "النقر على زر حفظ لحفظ الدين" },
+    { "type": "action", "description": "الانتظار 5 ثوان حتى يتم حفظ الدين" },
+    { "type": "assertion", "description": "التأكد من ظهور الدين الجديد في القائمة بعد الحفظ" }
+  ]
+}

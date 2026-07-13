@@ -1,11 +1,17 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "com.debtminder.app",
+  appId: "com.debtmanager.app",
   appName: "DEBT MINDER",
   webDir: "dist",
   server: {
     androidScheme: "https",
+    allowNavigation: [
+      "woyjnzdewowvlkunmgre.supabase.co",
+      "accounts.google.com",
+      "google.com",
+      "googleapis.com",
+    ],
   },
   plugins: {
     SplashScreen: {
@@ -21,7 +27,7 @@ const config: CapacitorConfig = {
       backgroundColor: "#4F46E5",
     },
     App: {
-      launchUrl: null,
+      // Allow tracking of launch URL (needed for deep link handling)
     },
     // Android 15: Enhanced Contacts support
     Contacts: {
@@ -37,7 +43,7 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
     captureInput: true,
-    webContentsDebuggingEnabled: false,
+    webContentsDebuggingEnabled: true,
     // تحسينات Android 15 مع دعم 16KB page size
     minWebViewVersion: 120, // Updated for Android 15
     appendUserAgent: "DebtMinder/1.0 Android15Compatible 16KB-Optimized",

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Filters, DebtFilterStatus } from '../types';
+import { numericKeyboard } from '../utils/numericKeyboard';
 
 interface FilterModalProps {
     isOpen: boolean;
@@ -97,9 +98,9 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, currentFilte
                 <div className="mb-6">
                     <label className="block mb-2 text-sm font-medium">تصفية حسب المبلغ المتبقي</label>
                     <div className="flex items-center gap-2">
-                        <input type="number" name="amountMin" value={localFilters.amountMin} onChange={handleInputChange} className="form-input w-full p-2 rounded-md" placeholder="من" min="0" />
+                         <input type="number" inputMode="numeric" name="amountMin" value={localFilters.amountMin} onChange={handleInputChange} onFocus={() => numericKeyboard.show("decimal")} className="form-input w-full p-2 rounded-md" placeholder="من" min="0" />
                         <span>إلى</span>
-                        <input type="number" name="amountMax" value={localFilters.amountMax} onChange={handleInputChange} className="form-input w-full p-2 rounded-md" placeholder="إلى" min="0" />
+                         <input type="number" inputMode="numeric" name="amountMax" value={localFilters.amountMax} onChange={handleInputChange} onFocus={() => numericKeyboard.show("decimal")} className="form-input w-full p-2 rounded-md" placeholder="إلى" min="0" />
                     </div>
                 </div>
 

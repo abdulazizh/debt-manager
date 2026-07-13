@@ -1,0 +1,30 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "تسجيل مستخدم جديد وإضافة دين شخصي",
+  "planSteps": [
+    { "action": "navigate", "value": "http://localhost:3000" },
+    { "action": "wait", "value": "2000" },
+    { "action": "click", "selector": "[data-testid='go-to-register']" },
+    { "action": "fill", "selector": "#registerFullName", "value": "مستخدم اختبار" },
+    { "action": "fill", "selector": "#registerEmail", "value": "test-user@debtmanager.test" },
+    { "action": "fill", "selector": "#registerPhone", "value": "+9647712345678" },
+    { "action": "fill", "selector": "#registerPassword", "value": "Test123456" },
+    { "action": "fill", "selector": "#registerConfirmPassword", "value": "Test123456" },
+    { "action": "click", "selector": "button[type='submit']" },
+    { "action": "wait", "value": "5000" },
+    { "action": "fill", "selector": "#loginEmail", "value": "test-user@debtmanager.test" },
+    { "action": "fill", "selector": "#loginPassword", "value": "Test123456" },
+    { "action": "click", "selector": "button[type='submit']" },
+    { "action": "wait", "value": "5000" },
+    { "action": "assert", "selector": ".card", "condition": "visible" },
+    { "action": "click", "selector": "[data-testid='fab-add-debt']" },
+    { "action": "wait", "value": "1000" },
+    { "action": "fill", "selector": "#description", "value": "دين اختبار" },
+    { "action": "fill", "selector": "#amount", "value": "50000" },
+    { "action": "fill", "selector": "#due-date", "value": "2026-08-01" },
+    { "action": "click", "selector": "button[type='submit']" },
+    { "action": "wait", "value": "3000" },
+    { "action": "assert", "selector": ".card", "condition": "visible" }
+  ]
+}

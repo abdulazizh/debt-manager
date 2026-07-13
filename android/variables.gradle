@@ -1,7 +1,7 @@
 ext {
     minSdkVersion = 28  // رفع الحد الأدنى لدعم 16KB page size
-    compileSdkVersion = 35
-    targetSdkVersion = 35
+    compileSdkVersion = 36
+    targetSdkVersion = 36
     androidxActivityVersion = '1.9.2'
     androidxAppCompatVersion = '1.7.0'
     androidxCoordinatorLayoutVersion = '1.2.0'

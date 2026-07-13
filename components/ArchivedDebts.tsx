@@ -35,7 +35,7 @@ const ArchivedDebtItem: React.FC<ArchivedDebtItemProps> = ({ debt, settings, onR
                     )}
                     {debt.description}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 transition-colors duration-300">
+                <p className="text-sm text-gray-600 dark:text-gray-400 transition-colors duration-300">
                     {formatCurrency(debt.amount, settings)} - تم دفع {formatCurrency(totalPaid, settings)} - تاريخ الإنشاء: {formatDate(creationDate)}
                 </p>
             </div>
@@ -93,7 +93,7 @@ const ArchivedDebts: React.FC<ArchivedDebtsProps> = ({ debts, settings, onRestor
                             ))}
                         </div>
                     ) : (
-                        <p className="text-center text-gray-500 dark:text-gray-400 py-8 transition-colors duration-300">الأرشيف فارغ.</p>
+                        <p className="text-center text-gray-600 dark:text-gray-400 py-8 transition-colors duration-300">الأرشيف فارغ.</p>
                     )}
                 </div>
             )}

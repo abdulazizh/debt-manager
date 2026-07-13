@@ -87,7 +87,7 @@ serve(async (req) => {
         // 2. Update participant entries with the new user_id
         const { error: participantUpdateError } = await supabaseAdmin
             .from('debt_participants')
-            .update({ user_id: newUserId, external_phone_number: null })
+            .update({ user_id: newUserId })
             .in('id', participantIdsToUpdate);
         if (participantUpdateError) throw participantUpdateError;
 

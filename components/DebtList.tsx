@@ -14,19 +14,20 @@ interface DebtListProps {
     onWhatsAppReminder: (debt: Debt) => void;
     onCancel: (debtId: number) => void;
     onResend: (debtId: number) => void;
+    onSendWhatsAppInvite?: (debt: any) => void;
     onAcceptViaNFC?: (debtId: number) => void;
     onScanViaNFC?: (debtId: number) => void;
     sentinelRef?: React.RefObject<HTMLDivElement | null>;
     loadingMore?: boolean;
 }
 
-const DebtList: React.FC<DebtListProps> = ({ debts, session, settings, onEdit, onArchive, onPayments, onWhatsAppReminder, onCancel, onResend, onAcceptViaNFC, onScanViaNFC, sentinelRef, loadingMore }) => {
+const DebtList: React.FC<DebtListProps> = ({ debts, session, settings, onEdit, onArchive, onPayments, onWhatsAppReminder, onCancel, onResend, onSendWhatsAppInvite, onAcceptViaNFC, onScanViaNFC, sentinelRef, loadingMore }) => {
     
     if (debts.length === 0) {
         return (
             <div className="text-center py-16">
-                <p className="text-lg text-gray-500 dark:text-gray-400">لا توجد ديون تطابق الفلتر الحالي.</p>
-                <p className="text-sm text-gray-400 dark:text-gray-500 mt-2">جرب تغيير خيارات البحث أو التصفية.</p>
+                <p className="text-lg text-gray-600 dark:text-gray-400">لا توجد ديون تطابق الفلتر الحالي.</p>
+                <p className="text-sm text-gray-500 dark:text-gray-500 mt-2">جرب تغيير خيارات البحث أو التصفية.</p>
             </div>
         );
     }
@@ -44,8 +45,9 @@ const DebtList: React.FC<DebtListProps> = ({ debts, session, settings, onEdit, o
                      onPayments={onPayments}
                      onWhatsAppReminder={onWhatsAppReminder}
                      onCancel={onCancel}
-                     onResend={onResend}
-                     onAcceptViaNFC={onAcceptViaNFC}
+                      onResend={onResend}
+                      onSendWhatsAppInvite={onSendWhatsAppInvite}
+                      onAcceptViaNFC={onAcceptViaNFC}
                      onScanViaNFC={onScanViaNFC}
                  />
              ))}

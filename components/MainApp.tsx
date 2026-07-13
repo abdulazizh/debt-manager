@@ -10,6 +10,7 @@ import {
   Filters,
   Payment,
   DebtFilterStatus,
+  LocalPendingDebt,
 } from "../types";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 // FIX: Import `formatDate` and `formatCurrency` to make them available for use in the component.
@@ -42,7 +43,12 @@ import FilterModal from "./FilterModal";
 import { nfcService } from "../utils/nfcService";
 import { hapticFeedback } from "../utils/haptics";
 import { offlineCache } from "../utils/offlineCache";
+import { syncQueue } from "../utils/syncQueue";
+import { App as CapacitorApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import PullToRefresh from "./PullToRefresh";
 import { notificationService } from "../utils/notificationService";
+import { scheduleDueDateReminders } from "../utils/dueDateScheduler";
 
 type View =
   | "dashboard"
@@ -57,8 +63,12 @@ const MainApp: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState(false);
+  const [showPhoneReminder, setShowPhoneReminder] = useState(false);
 
   const [debts, setDebts] = useState<Debt[]>([]);
+  const [localPendingDebts, setLocalPendingDebts] = useState<LocalPendingDebt[]>([]);
+  const [syncingCount, setSyncingCount] = useState(0);
   const [settings, setSettings] = useLocalStorage<Settings>("settings", {
     showDecimals: false,
     currency: "د.ع",
@@ -74,7 +84,7 @@ const MainApp: React.FC = () => {
   const [view, setView] = useState<View>("dashboard");
   const [snackbar, setSnackbar] = useState<{
     message: string;
-    type: "success" | "error";
+    type: "success" | "error" | "info";
   } | null>(null);
   const [debtToEdit, setDebtToEdit] = useState<any | null>(null); // Augmented debt object
   const [scannedProfile, setScannedProfile] = useState<{ full_name: string; phone: string } | null>(null);
@@ -82,6 +92,7 @@ const MainApp: React.FC = () => {
   const [now, setNow] = useState(Date.now());
   const realtimeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const channelRef = useRef<any>(null);
+  const pollRef = useRef(false);
   const nfcStopScanRef = useRef<(() => Promise<void>) | null>(null);
   const [selectedDebtForPayments, setSelectedDebtForPayments] = useState<
     any | null
@@ -112,6 +123,18 @@ const MainApp: React.FC = () => {
     amountMax: "",
   });
 
+  const lastBackPressRef = useRef(0);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const selectedDebtRef = useRef(selectedDebtForPayments);
+  selectedDebtRef.current = selectedDebtForPayments;
+  const confirmModalRef = useRef(confirmModal);
+  confirmModalRef.current = confirmModal;
+  const filterModalRef = useRef(isFilterModalOpen);
+  filterModalRef.current = isFilterModalOpen;
+  const backHandlerRef = useRef<any>(null);
+  const viewHistoryRef = useRef<View[]>([]);
+
   // --- Navigation Logic ---
   useEffect(() => {
     const syncViewFromHash = () => {
@@ -134,19 +157,39 @@ const MainApp: React.FC = () => {
   }, []);
 
   const navigateTo = (newView: View) => {
-    if (`#${newView}` !== window.location.hash) {
+    if (newView !== view) {
+      viewHistoryRef.current.push(view);
       window.location.hash = newView;
     }
   };
 
   const goBack = () => {
-    window.history.back();
+    if (viewHistoryRef.current.length > 0) {
+      const prev = viewHistoryRef.current.pop()!;
+      window.location.hash = prev;
+    } else {
+      const hash = (window.location.hash.substring(1) as View) || "dashboard";
+      const validViews: View[] = [
+        "dashboard",
+        "debt_form",
+        "profile",
+        "settings",
+        "notifications",
+        "settlement",
+      ];
+      if (validViews.includes(hash)) {
+        window.location.hash = "dashboard";
+      } else {
+        window.history.back();
+      }
+    }
   };
 
   // Cleanup logic for when leaving the debt form
   useEffect(() => {
     if (view !== "debt_form") {
       setDebtToEdit(null);
+      setScannedProfile(null);
     }
   }, [view]);
 
@@ -158,9 +201,9 @@ const MainApp: React.FC = () => {
   }, [settings.theme]);
 
   const showSnackbar = useCallback(
-    (message: string, type: "success" | "error" = "success") => {
+    (message: string, type: "success" | "error" | "info" = "success", duration = 3000) => {
       setSnackbar({ message, type });
-      setTimeout(() => setSnackbar(null), 3000);
+      setTimeout(() => setSnackbar(null), duration);
     },
     []
   );
@@ -205,20 +248,43 @@ const MainApp: React.FC = () => {
     []
   );
 
+  const loadingRef = useRef(true);
   const fetchAllData = useCallback(
     async (user: User) => {
+      console.log("[fetchAllData] start");
       setLoading(true);
+      loadingRef.current = true;
+      setConnectionError(false);
+
+      const timeoutId = setTimeout(() => {
+        console.log("[fetchAllData] timeout fired, loadingRef:", loadingRef.current);
+        setConnectionError(true);
+        if (loadingRef.current) {
+          setLoading(false);
+          loadingRef.current = false;
+        }
+      }, 15000);
+
       try {
+        console.log("[fetchAllData] fetching profile");
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
           .select("*")
           .eq("id", user.id)
           .maybeSingle();
         if (profileError) throw profileError;
-        setProfile(profileData);
+        if (profileData) {
+          console.log("[fetchAllData] profile found");
+          setProfile(profileData);
+          offlineCache.set("profile", profileData);
+        } else {
+          console.log("[fetchAllData] no profile found");
+        }
 
+        console.log("[fetchAllData] fetching debts");
         await fetchDebts(user, false, 0);
 
+        console.log("[fetchAllData] fetching notifications");
         const { data: notificationsData, error: notificationsError } =
           await supabase
             .from("notifications")
@@ -227,13 +293,21 @@ const MainApp: React.FC = () => {
             .order("created_at", { ascending: false });
         if (notificationsError) throw notificationsError;
         setNotifications(notificationsData || []);
-        offlineCache.set("profile", profileData);
         offlineCache.set("notifications", notificationsData || []);
+
+        setConnectionError(false);
+        console.log("[fetchAllData] all data fetched successfully");
       } catch (error: any) {
-        showSnackbar(`فشل جلب البيانات: ${error.message}`, "error");
+        console.log("[fetchAllData] error:", error.message);
+        if (error.message !== "TIMEOUT") {
+          showSnackbar(`فشل جلب البيانات: ${error.message}`, "error");
+        }
       } finally {
+        clearTimeout(timeoutId);
         setLoading(false);
+        loadingRef.current = false;
         setLastUpdatedAt(new Date());
+        console.log("[fetchAllData] done");
       }
     },
     [showSnackbar, fetchDebts]
@@ -267,25 +341,52 @@ const MainApp: React.FC = () => {
 
   useEffect(() => {
     const getSessionAndData = async () => {
-      const {
-        data: { session: currentSession },
-      } = await supabase.auth.getSession();
-      setSession(currentSession);
-      setUser(currentSession?.user ?? null);
-      if (currentSession?.user) {
-        const cachedDebts = offlineCache.get<any[]>("debts");
-        const cachedProfile = offlineCache.get<any>("profile");
-        const cachedNotifications = offlineCache.get<any[]>("notifications");
-        if (cachedDebts) setDebts(cachedDebts);
-        if (cachedProfile) setProfile(cachedProfile);
-        if (cachedNotifications) setNotifications(cachedNotifications);
-        await fetchAllData(currentSession.user);
-      } else {
+      try {
+        const {
+          data: { session: currentSession },
+        } = await supabase.auth.getSession();
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
+        if (currentSession?.user) {
+          const cachedDebts = offlineCache.get<any[]>("debts");
+          const cachedProfile = offlineCache.get<any>("profile");
+          const cachedNotifications = offlineCache.get<any[]>("notifications");
+          if (cachedDebts) setDebts(cachedDebts);
+          if (cachedProfile) setProfile(cachedProfile);
+          if (cachedNotifications) setNotifications(cachedNotifications);
+          if (cachedProfile) {
+            setLoading(false);
+            fetchAllData(currentSession.user).catch(console.error);
+          } else {
+            await fetchAllData(currentSession.user);
+          }
+        } else {
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error("getSessionAndData error:", err);
         setLoading(false);
       }
     };
     getSessionAndData();
   }, [fetchAllData]);
+
+  useEffect(() => {
+    if (profile) {
+      if (profile.phone) {
+        setShowPhoneReminder(false);
+      } else {
+        setShowPhoneReminder(true);
+      }
+    }
+  }, [profile]);
+
+  // Load locally stored pending debts
+  useEffect(() => {
+    if (!user) return;
+    const local = syncQueue.getLocalDebts(user.id);
+    setLocalPendingDebts(local);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -298,6 +399,12 @@ const MainApp: React.FC = () => {
         }
       }
     });
+    
+    // Initialize due date reminders
+    if (Capacitor.isNativePlatform()) {
+      scheduleDueDateReminders(debts, settings);
+    }
+    
     return () => {
       notificationService.cleanup();
       if (nfcStopScanRef.current) {
@@ -339,7 +446,12 @@ const MainApp: React.FC = () => {
           filter: `user_id=eq.${user.id}` },
         () => debouncedRefetch()
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED' && status !== 'CHANNEL_ERROR') return;
+        if (status === 'CHANNEL_ERROR') {
+          pollRef.current = true;
+        }
+      });
 
     channelRef.current = channel;
 
@@ -349,13 +461,90 @@ const MainApp: React.FC = () => {
     };
   }, [user, fetchAllData]);
 
+  // Re-schedule reminders when debts or settings change
   useEffect(() => {
-    const handleOnline = () => {
-      showSnackbar("تم استعادة الاتصال بالإنترنت.", "success");
-      if (user) fetchAllData(user);
+    if (!user) return;
+    if (!Capacitor.isNativePlatform()) return;
+    scheduleDueDateReminders(debts, settings);
+  }, [debts, settings, user]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const setupBackButton = async () => {
+      await CapacitorApp.toggleBackButtonHandler({ enabled: true });
+      backHandlerRef.current = await CapacitorApp.addListener("backButton", () => {
+        // Close modals first
+        if (confirmModalRef.current.isOpen) {
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+          return;
+        }
+        if (selectedDebtRef.current) {
+          setSelectedDebtForPayments(null);
+          return;
+        }
+        if (filterModalRef.current) {
+          setIsFilterModalOpen(false);
+          return;
+        }
+        const currentView = viewRef.current;
+        if (currentView === "dashboard") {
+          const now = Date.now();
+          if (now - lastBackPressRef.current < 2000) {
+            CapacitorApp.exitApp();
+          } else {
+            lastBackPressRef.current = now;
+            showSnackbar("اضغط مرة أخرى للخروج", "info", 2000);
+          }
+        } else if (viewHistoryRef.current.length > 0) {
+          const prev = viewHistoryRef.current.pop()!;
+          window.location.hash = prev;
+        } else {
+          window.location.hash = "dashboard";
+        }
+      });
+    };
+
+    setupBackButton();
+
+    return () => {
+      if (backHandlerRef.current) {
+        backHandlerRef.current.remove();
+        backHandlerRef.current = null;
+      }
+      CapacitorApp.toggleBackButtonHandler({ enabled: true }).catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = async () => {
+      const pending = syncQueue.getPendingCount();
+      if (pending > 0) {
+        setSyncingCount(pending);
+        showSnackbar(`جارٍ مزامنة ${pending} دين محلي...`, "info", 5000);
+        const result = await syncQueue.processQueue(supabase, user!, (synced, total) => {
+          setSyncingCount(total - synced);
+        });
+        setSyncingCount(0);
+        if (result.synced > 0) {
+          showSnackbar(`تمت مزامنة ${result.synced} دين بنجاح.`, "success");
+        }
+        if (result.failed > 0) {
+          showSnackbar(`فشلت مزامنة ${result.failed} دين.`, "error");
+        }
+        await fetchAllData(user!);
+        // Refresh local pending debts list
+        if (user) {
+          const local = syncQueue.getLocalDebts(user.id);
+          setLocalPendingDebts(local);
+        }
+      } else {
+        showSnackbar("تم استعادة الاتصال بالإنترنت.", "success");
+        if (user) fetchAllData(user);
+      }
     };
     const handleOffline = () => {
-      showSnackbar("انقطع الاتصال بالإنترنت. البيانات المعروضة من التخزين المحلي.", "error");
+      showSnackbar("انقطع الاتصال بالإنترنت. يتم حفظ الديون محلياً.", "info");
     };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
@@ -369,6 +558,27 @@ const MainApp: React.FC = () => {
     const interval = setInterval(() => setNow(Date.now()), 10000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(async () => {
+      if (!navigator.onLine) return;
+      const pending = syncQueue.getPendingCount();
+      if (pending > 0) {
+        setSyncingCount(pending);
+        const result = await syncQueue.processQueue(supabase, user, (synced, total) => {
+          setSyncingCount(total - synced);
+        });
+        setSyncingCount(0);
+        if (result.synced > 0) {
+          await fetchAllData(user);
+          const local = syncQueue.getLocalDebts(user.id);
+          setLocalPendingDebts(local);
+        }
+      }
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [user, fetchAllData]);
 
   useEffect(() => {
     if (selectedDebtForPayments) {
@@ -387,11 +597,25 @@ const MainApp: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debts]);
 
+  // Close PaymentModal on browser back/edge swipe instead of navigating away
+  useEffect(() => {
+    if (!selectedDebtForPayments) return;
+    const handlePopState = () => {
+      setSelectedDebtForPayments(null);
+      window.history.pushState(null, '', window.location.href);
+    };
+    window.history.pushState(null, '', window.location.href);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [selectedDebtForPayments]);
+
   const createNotification = async (
     notification: Omit<Notification, "id" | "created_at" | "is_read">
   ) => {
     try {
-      const { error } = await supabase.from("notifications").insert(notification);
+      const { error } = await supabase.functions.invoke("create-notification", {
+        body: notification,
+      });
       if (error) throw error;
     } catch (e: any) {
       console.error("Error creating notification:", e);
@@ -406,14 +630,143 @@ const MainApp: React.FC = () => {
     notes: string;
     debtDirection: "to-me" | "by-me";
   }) => {
-    if (!user || !profile) return;
+    if (!user || !profile) {
+      showSnackbar("بيانات المستخدم غير متاحة. يرجى إعادة تحميل الصفحة.", "error");
+      goBack();
+      return;
+    }
     const { description, phone, amount, dueDate, notes, debtDirection } = data;
 
-    // Using a Supabase Edge Function to handle the transaction safely
+    // Editing an existing debt
+    if (debtToEdit) {
+      const saveEditLocally = () => {
+        const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+        syncQueue.add({
+          id: opId,
+          type: "update_debt",
+          data: { description, phone, amount, dueDate, notes, debtDirection, debtId: debtToEdit.id },
+          localId: String(debtToEdit.id),
+          createdAt: new Date().toISOString(),
+          retryCount: 0,
+        });
+        offlineCache.set("debts", debts.map((d: Debt) =>
+          d.id === debtToEdit.id
+            ? {
+                ...d,
+                description,
+                amount,
+                due_date: dueDate,
+                notes,
+                debt_participants: phone
+                  ? d.debt_participants.map((p: any) =>
+                      p.user_id !== user.id
+                        ? { ...p, external_phone_number: phone }
+                        : p
+                    )
+                  : d.debt_participants,
+              }
+            : d
+        ));
+        setDebts((prev) =>
+          prev.map((d) =>
+            d.id === debtToEdit.id
+              ? {
+                  ...d,
+                  description,
+                  amount,
+                  due_date: dueDate,
+                  notes,
+                  debt_participants: phone
+                    ? d.debt_participants.map((p: any) =>
+                        p.user_id !== user.id
+                          ? { ...p, external_phone_number: phone }
+                          : p
+                      )
+                    : d.debt_participants,
+                }
+              : d
+          )
+        );
+        showSnackbar("تم حفظ التعديل محلياً وسيتم المزامنة تلقائياً.", "info", 4000);
+        hapticFeedback.success();
+        goBack();
+      };
+
+      if (!offlineCache.isOnline()) {
+        saveEditLocally();
+        return;
+      }
+
+      try {
+        const { error } = await supabase.rpc("upsert_debt", {
+          p_debt_data: {
+            id: debtToEdit.id,
+            description,
+            amount,
+            due_date: dueDate,
+            notes,
+          },
+          p_other_party_phone: phone,
+          p_debt_direction: debtDirection,
+        });
+        if (error) throw error;
+        showSnackbar("تم تحديث الدين بنجاح.");
+        hapticFeedback.success();
+        await fetchAllData(user);
+        goBack();
+      } catch (error: any) {
+        const isNetworkError = error.message?.includes("Failed to fetch") ||
+          error.message?.includes("NetworkError") ||
+          error.message?.includes("network") ||
+          !navigator.onLine;
+        if (isNetworkError) {
+          saveEditLocally();
+        } else {
+          console.error("Error saving debt:", error);
+          showSnackbar(`خطأ في حفظ الدين: ${error.message}`, "error");
+        }
+      }
+      return;
+    }
+
+    // Save locally for later sync (shared logic for offline fallback)
+    const saveLocally = () => {
+      const localId = String(-Date.now());
+      const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      const now = new Date().toISOString();
+
+      syncQueue.add({
+        id: opId,
+        type: "create_debt",
+        data: { description, phone, amount, dueDate, notes, debtDirection },
+        localId,
+        createdAt: now,
+        retryCount: 0,
+      });
+
+      const localDebt = syncQueue._toLocalDebt(
+        { id: opId, type: "create_debt", data: { description, phone, amount, dueDate, notes, debtDirection }, localId, createdAt: now, retryCount: 0 },
+        user.id
+      );
+      if (localDebt) {
+        setLocalPendingDebts((prev) => [...prev, localDebt]);
+      }
+
+      showSnackbar("تم حفظ الدين محلياً وسيتم المزامنة تلقائياً عند توفر الاتصال.", "info", 4000);
+      hapticFeedback.success();
+      goBack();
+    };
+
+    if (!offlineCache.isOnline()) {
+      saveLocally();
+      return;
+    }
+
+    // Online - save directly
     try {
       const { error } = await supabase.rpc("upsert_debt", {
         p_debt_data: {
-          id: debtToEdit?.id || null,
+          id: null,
           description,
           amount,
           due_date: dueDate,
@@ -429,11 +782,41 @@ const MainApp: React.FC = () => {
         debtToEdit ? "تم تحديث الدين بنجاح." : "تم إنشاء الدين بنجاح."
       );
       hapticFeedback.success();
+
+      if (phone) {
+        supabase.functions.invoke("send-invitation", {
+          body: {
+            phone,
+            creator_name: profile?.full_name || description || "المستخدم",
+            amount,
+            description,
+          },
+        }).then(({ data, error: inviteError }) => {
+          if (inviteError) {
+            showSnackbar("فشل إرسال دعوة واتساب للطرف الآخر", "error");
+          } else if (data?.skipped) {
+            // Already registered, no need to notify
+          } else {
+            showSnackbar("تم إرسال دعوة واتساب للطرف الآخر بنجاح.", "success");
+          }
+        }).catch(() => {
+          showSnackbar("فشل إرسال دعوة واتساب للطرف الآخر", "error");
+        });
+      }
+
       await fetchAllData(user);
       goBack();
     } catch (error: any) {
-      console.error("Error saving debt:", error);
-      showSnackbar(`خطأ في حفظ الدين: ${error.message}`, "error");
+      const isNetworkError = error.message?.includes("Failed to fetch") ||
+        error.message?.includes("NetworkError") ||
+        error.message?.includes("network") ||
+        !navigator.onLine;
+      if (isNetworkError) {
+        saveLocally();
+      } else {
+        console.error("Error saving debt:", error);
+        showSnackbar(`خطأ في حفظ الدين: ${error.message}`, "error");
+      }
     }
   };
 
@@ -446,12 +829,57 @@ const MainApp: React.FC = () => {
     const debt = debts.find((d) => d.id === debtId);
     if (!debt) return;
 
+    if (!offlineCache.isOnline()) {
+      const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      syncQueue.add({
+        id: opId,
+        type: "change_debt_status",
+        data: { debtId, newStatus },
+        localId: String(debtId),
+        createdAt: new Date().toISOString(),
+        retryCount: 0,
+      });
+      offlineCache.set("debts", debts.map((d: Debt) =>
+        d.id === debtId ? { ...d, status: newStatus } : d
+      ));
+      setDebts((prev) =>
+        prev.map((d) =>
+          d.id === debtId ? { ...d, status: newStatus } : d
+        )
+      );
+      showSnackbar("تم الحفظ محلياً وسيتم المزامنة لاحقاً.", "info", 4000);
+      return;
+    }
+
     const { error } = await supabase
       .from("debts")
       .update({ status: newStatus })
       .eq("id", debtId);
     if (error) {
-      showSnackbar(`خطأ: ${error.message}`, "error");
+      const isNetworkError = error.message?.includes("Failed to fetch") ||
+        error.message?.includes("NetworkError") || error.message?.includes("network") || !navigator.onLine;
+      if (isNetworkError) {
+        const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+        syncQueue.add({
+          id: opId,
+          type: "change_debt_status",
+          data: { debtId, newStatus },
+          localId: String(debtId),
+          createdAt: new Date().toISOString(),
+          retryCount: 0,
+        });
+        offlineCache.set("debts", debts.map((d: Debt) =>
+          d.id === debtId ? { ...d, status: newStatus } : d
+        ));
+        setDebts((prev) =>
+          prev.map((d) =>
+            d.id === debtId ? { ...d, status: newStatus } : d
+          )
+        );
+        showSnackbar("تم الحفظ محلياً وسيتم المزامنة لاحقاً.", "info", 4000);
+      } else {
+        showSnackbar(`خطأ: ${error.message}`, "error");
+      }
     } else {
       showSnackbar(successMessage);
       await fetchAllData(user);
@@ -525,13 +953,48 @@ const MainApp: React.FC = () => {
       title: "حذف نهائي",
       body: "هل أنت متأكد من رغبتك في حذف هذا الدين نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
       onConfirm: async () => {
+      if (!offlineCache.isOnline()) {
+          const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+          syncQueue.add({
+            id: opId,
+            type: "delete_debt",
+            data: { debtId },
+            localId: String(debtId),
+            createdAt: new Date().toISOString(),
+            retryCount: 0,
+          });
+          offlineCache.set("debts", debts.filter((d: Debt) => d.id !== debtId));
+          setDebts((prev) => prev.filter((d) => d.id !== debtId));
+          showSnackbar("سيتم حذف الدين عند توفر الاتصال.", "info", 4000);
+          hapticFeedback.heavy();
+          setConfirmModal({ ...confirmModal, isOpen: false });
+          return;
+        }
+
         const { error } = await supabase
           .from("debts")
           .delete()
           .eq("id", debtId);
         if (error) {
-          showSnackbar(`خطأ في الحذف: ${error.message}`, "error");
-          hapticFeedback.error();
+          const isNetworkError = error.message?.includes("Failed to fetch") ||
+            error.message?.includes("NetworkError") || error.message?.includes("network") || !navigator.onLine;
+          if (isNetworkError) {
+            const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+            syncQueue.add({
+              id: opId,
+              type: "delete_debt",
+              data: { debtId },
+              localId: String(debtId),
+              createdAt: new Date().toISOString(),
+              retryCount: 0,
+            });
+            offlineCache.set("debts", debts.filter((d: Debt) => d.id !== debtId));
+            setDebts((prev) => prev.filter((d) => d.id !== debtId));
+            showSnackbar("سيتم حذف الدين عند توفر الاتصال.", "info", 4000);
+          } else {
+            showSnackbar(`خطأ في الحذف: ${error.message}`, "error");
+            hapticFeedback.error();
+          }
         } else {
           showSnackbar("تم حذف الدين نهائياً.");
           hapticFeedback.heavy();
@@ -565,6 +1028,27 @@ const MainApp: React.FC = () => {
     }
   };
 
+  const handleSendWhatsAppInvite = (debt: any) => {
+    const { otherPartyPhone, otherPartyName, amount, description, due_date } = debt;
+    if (!otherPartyPhone) {
+      showSnackbar("لا يوجد رقم هاتف مسجل للطرف الآخر.", "error");
+      return;
+    }
+    const amountText = amount ? `${formatCurrencyForWhatsapp(amount, settings)}` : "";
+    const dueDateText = due_date ? formatDateForWhatsapp(due_date) : "";
+    const message =
+      `مرحباً ${otherPartyName || ""}! 👋\n\n` +
+      `لقد قمت بإنشاء دين مشترك في تطبيق "مدير الديون":\n\n` +
+      `📋 الوصف: ${description || "دين"}\n` +
+      (amountText ? `💰 المبلغ: ${amountText}\n` : "") +
+      (dueDateText ? `🗓️ تاريخ الاستحقاق: ${dueDateText}\n` : "") +
+      `\nللتسجيل ومراجعة الدين، افتح الرابط:\nhttps://debt-manager.014tech.com\n\n` +
+      `بعد التسجيل، ستظهر الديون المشتركة تلقائياً.`;
+
+    const whatsappUrl = `https://wa.me/${otherPartyPhone.replace("+", "")}?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, "_blank");
+  };
+
   const handleSettleDebts = async (otherPartyIdentifier: string) => {
     try {
       const { error } = await supabase.rpc("settle_debts", { p_other_party_identifier: otherPartyIdentifier });
@@ -585,48 +1069,127 @@ const MainApp: React.FC = () => {
     const debt = augmentedDebtList.find((d) => d.id === debtId);
     if (!debt) return false;
 
-    const isCreditor = debt.currentUserParticipant.role === "creditor";
+    const isCreditor = debt.currentUserParticipant?.role === "creditor";
 
     const newRemainingAmount = debt.remainingAmount - paymentData.amount;
-    const isFullyPaid = newRemainingAmount < 0.001; // Tolerance for float issues
+    const isFullyPaid = newRemainingAmount < 0.001;
+
+    const savePaymentLocally = () => {
+      const opId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      const newPayment = {
+        id: -Date.now(),
+        debt_id: debtId,
+        payer_id: user!.id,
+        created_at: new Date().toISOString(),
+        amount: paymentData.amount,
+        notes: paymentData.notes || null,
+        status: isCreditor ? 'confirmed' : (debt.status === "personal_active" ? 'confirmed' : 'pending_confirmation'),
+      };
+      const updatedDebts = debts.map((d: Debt) =>
+        d.id === debtId
+          ? { ...d, payments: [...(d.payments || []), newPayment] }
+          : d
+      );
+      offlineCache.set("debts", updatedDebts);
+      setDebts(updatedDebts);
+      syncQueue.add({
+        id: opId,
+        type: "add_payment",
+        data: { debtId, paymentAmount: paymentData.amount, paymentNotes: paymentData.notes, paymentIsCreditor: isCreditor },
+        localId: String(debtId),
+        createdAt: new Date().toISOString(),
+        retryCount: 0,
+      });
+      showSnackbar("تم حفظ الدفعة محلياً وسيتم المزامنة لاحقاً.", "info", 4000);
+      hapticFeedback.medium();
+    };
 
     if (isCreditor) {
       try {
-        const { error } = await supabase.rpc("log_payment_by_creditor", {
+        const { data: result, error } = await supabase.rpc("log_payment_by_creditor", {
           p_debt_id: debtId,
           p_amount: paymentData.amount,
           p_notes: paymentData.notes || null,
         });
         if (error) throw error;
 
+        const newPayment = {
+          id: result?.payment_id || -Date.now(),
+          debt_id: debtId,
+          payer_id: user.id,
+          created_at: new Date().toISOString(),
+          amount: paymentData.amount,
+          notes: paymentData.notes || null,
+          status: 'confirmed',
+        };
+
+        setDebts((prev: Debt[]) =>
+          prev.map((d) =>
+            d.id === debtId
+              ? { ...d, payments: [...(d.payments || []), newPayment] }
+              : d
+          )
+        );
+        setSelectedDebtForPayments((prev: any) =>
+          prev?.id === debtId
+            ? { ...prev, payments: [...(prev.payments || []), newPayment] }
+            : prev
+        );
+
         if (isFullyPaid) {
           handleArchiveDebt(debtId, "تم تسجيل الدفعة وأرشفة الدين بالكامل.");
         } else {
           showSnackbar("تم تسجيل الدفعة المستلمة بنجاح.");
           hapticFeedback.medium();
-          if (user) await fetchAllData(user);
         }
         return true;
       } catch (error: any) {
+        const isNetworkError = error.message?.includes("Failed to fetch") ||
+          error.message?.includes("NetworkError") ||
+          error.message?.includes("network") ||
+          !navigator.onLine;
+        if (isNetworkError) {
+          savePaymentLocally();
+          return true;
+        }
         showSnackbar(`خطأ في تسجيل الدفعة: ${error.message}`, "error");
         return false;
       }
     } else {
       try {
-        const isPersonal = debt.status === "personal_active";
-        const { data: newPayment, error } = await supabase
-          .from("payments")
-          .insert({
-            debt_id: debtId,
-            payer_id: user.id,
-            amount: paymentData.amount,
-            notes: paymentData.notes,
-            status: isPersonal ? "confirmed" : "pending_confirmation",
-          })
-          .select()
-          .single();
+        const { data: result, error } = await supabase
+          .rpc("add_payment", {
+            p_debt_id: debtId,
+            p_amount: paymentData.amount,
+            p_notes: paymentData.notes || null,
+          });
 
         if (error) throw error;
+
+        const isPersonal = debt.status === "personal_active";
+        const newStatus = isPersonal ? 'confirmed' : 'pending_confirmation';
+        const newPayment = {
+          id: result?.payment_id || -Date.now(),
+          debt_id: debtId,
+          payer_id: user.id,
+          created_at: new Date().toISOString(),
+          amount: paymentData.amount,
+          notes: paymentData.notes || null,
+          status: newStatus,
+        };
+
+        setDebts((prev: Debt[]) =>
+          prev.map((d) =>
+            d.id === debtId
+              ? { ...d, payments: [...(d.payments || []), newPayment] }
+              : d
+          )
+        );
+        setSelectedDebtForPayments((prev: any) =>
+          prev?.id === debtId
+            ? { ...prev, payments: [...(prev.payments || []), newPayment] }
+            : prev
+        );
 
         if (isPersonal && isFullyPaid) {
           handleDebtStatusChange(
@@ -639,8 +1202,9 @@ const MainApp: React.FC = () => {
             const creditor = debt.debt_participants.find(
               (p: any) => p.role === "creditor"
             );
+            const paymentId = newPayment.id;
             if (creditor && creditor.user_id) {
-              await createNotification({
+              createNotification({
                 user_id: creditor.user_id,
                 title: "دفعة جديدة بانتظار التأكيد",
                 message: `قام ${
@@ -648,7 +1212,7 @@ const MainApp: React.FC = () => {
                 } بإضافة دفعة جديدة بخصوص "${debt.description}".`,
                 type: "payment_confirmation_request",
                 related_debt_id: debtId,
-                related_payment_id: newPayment.id,
+                related_payment_id: paymentId,
               });
             }
           }
@@ -658,10 +1222,17 @@ const MainApp: React.FC = () => {
               : "تمت إضافة الدفعة، وهي الآن بانتظار تأكيد الدائن."
           );
           hapticFeedback.medium();
-          if (user) await fetchAllData(user);
         }
         return true;
       } catch (error: any) {
+        const isNetworkError = error.message?.includes("Failed to fetch") ||
+          error.message?.includes("NetworkError") ||
+          error.message?.includes("network") ||
+          !navigator.onLine;
+        if (isNetworkError) {
+          savePaymentLocally();
+          return true;
+        }
         showSnackbar(`خطأ في إضافة الدفعة: ${error.message}`, "error");
         hapticFeedback.error();
         return false;
@@ -866,12 +1437,56 @@ const MainApp: React.FC = () => {
 
   const augmentedDebtList = useMemo(() => {
     if (!user) return [];
-    return debts.map((d) => {
+    // Prepend local pending debts to server debts
+    const localAugmented = localPendingDebts.map((d) => {
       const currentUserParticipant = d.debt_participants.find(
         (p) => p.user_id === user.id
       );
       const otherParticipant = d.debt_participants.find(
-        (p) => p.id !== currentUserParticipant?.id
+        (p) => p.user_id !== user.id
+      );
+      const type =
+        currentUserParticipant?.role === "creditor" ? "to-me" : "by-me";
+      const isShared = !!otherParticipant?.user_id;
+      const otherPartyName =
+        otherParticipant?.profiles?.full_name || d.description;
+      const otherPartyPhone =
+        otherParticipant?.profiles?.phone ||
+        otherParticipant?.external_phone_number;
+      const totalPaid = 0;
+      const remainingAmount = d.amount;
+      const progressPercentage = 0;
+      const { days, isOverdue } = getDaysUntilDue(d.due_date);
+      const isCreator = true;
+      const isEditable = false;
+      const isArchivable = false;
+      const canBeCanceled = false;
+      const canBeResent = false;
+      return {
+        ...d,
+        type,
+        isShared,
+        otherPartyName,
+        otherPartyPhone,
+        totalPaid,
+        remainingAmount,
+        progressPercentage,
+        days,
+        isOverdue,
+        isCreator,
+        isEditable,
+        isArchivable,
+        canBeCanceled,
+        canBeResent,
+        currentUserParticipant,
+      };
+    });
+    const serverAugmented = debts.map((d) => {
+      const currentUserParticipant = d.debt_participants.find(
+        (p) => p.user_id === user.id
+      );
+      const otherParticipant = d.debt_participants.find(
+        (p) => p.user_id !== user.id
       );
 
       const type =
@@ -925,7 +1540,8 @@ const MainApp: React.FC = () => {
         currentUserParticipant,
       };
     });
-  }, [debts, user]);
+    return [...localAugmented, ...serverAugmented];
+  }, [debts, localPendingDebts, user]);
 
   const filteredAndSortedDebts = useMemo(() => {
     const activeDebts = augmentedDebtList.filter(
@@ -1062,100 +1678,118 @@ const MainApp: React.FC = () => {
       case "debt_form":
         return (
           <DebtModal
-            onGoBack={() => { setScannedProfile(null); goBack(); }}
-            onSave={(data) => { setScannedProfile(null); handleSaveDebt(data); }}
+            onGoBack={() => { goBack(); }}
+            onSave={(data) => { handleSaveDebt(data); }}
             debtToEdit={debtToEdit}
             scannedProfile={scannedProfile}
           />
         );
       case "profile":
         return (
-          <ProfileModal
-            onGoBack={goBack}
-            profile={profile}
-            onScanProfile={(data) => {
-              setScannedProfile(data);
-              setDebtToEdit(null);
-              navigateTo('debt_form');
-            }}
-            onSave={async (updates) => {
-              if (!user) {
-                throw new Error("المستخدم غير مسجل دخوله.");
-              }
-
-              const { email, ...profileUpdates } = updates;
-
-              // Update user's email if it has changed
-              if (email && user.email !== email) {
-                const { error: emailError } = await supabase.auth.updateUser({
-                  email,
-                });
-                if (emailError) {
-                  // Let the ProfileModal catch this and alert the user
-                  throw new Error(
-                    `خطأ في تحديث البريد الإلكتروني: ${emailError.message}`
-                  );
+          <PullToRefresh onRefresh={() => { if (user) fetchAllData(user); }}>
+            <ProfileModal
+              onGoBack={goBack}
+              profile={profile}
+              onScanProfile={(data) => {
+                setScannedProfile(data);
+                setDebtToEdit(null);
+                navigateTo('debt_form');
+              }}
+              onSave={async (updates) => {
+                if (!user) {
+                  throw new Error("المستخدم غير مسجل دخوله.");
                 }
-              }
 
-              // Update the rest of the profile data in the 'profiles' table
-              const { error: profileError } = await supabase
-                .from("profiles")
-                .update(profileUpdates)
-                .eq("id", user.id);
+                const { email, ...profileUpdates } = updates;
 
-              if (profileError) {
-                // This will be caught by the ProfileModal's try/catch and displayed as an alert.
-                throw new Error(profileError.message);
-              }
+                if (email && user.email !== email) {
+                  const { error: emailError } = await supabase.auth.updateUser({
+                    email,
+                  });
+                  if (emailError) {
+                    throw new Error(
+                      `خطأ في تحديث البريد الإلكتروني: ${emailError.message}`
+                    );
+                  }
+                }
 
-              // Refresh local data to show updates immediately across the app
-              await fetchAllData(user);
-            }}
-          />
+                const { error: profileError } = await supabase
+                  .from("profiles")
+                  .update(profileUpdates)
+                  .eq("id", user.id);
+
+                if (profileError) {
+                  throw new Error(profileError.message);
+                }
+
+                if (profileUpdates.phone) {
+                  supabase.functions.invoke("link-pending-debts", {
+                    body: {
+                      record: {
+                        id: user.id,
+                        phone: profileUpdates.phone,
+                        user_metadata: { full_name: profileUpdates.full_name || undefined },
+                      },
+                    },
+                  }).then(({ error: linkError }) => {
+                    if (linkError) console.error("Failed to link pending debts:", linkError);
+                  });
+                }
+
+                await fetchAllData(user);
+              }}
+            />
+          </PullToRefresh>
         );
       case "settings":
         return (
-          <SettingsModal
-            onGoBack={goBack}
-            settings={settings}
-            onSave={setSettings}
-            onImport={handleImportData}
-            allData={{ debts: debts, settings, profile: profile as Profile }}
-            onDeleteAll={() => {}}
-          />
+          <PullToRefresh onRefresh={() => { if (user) fetchAllData(user); }}>
+            <SettingsModal
+              onGoBack={goBack}
+              settings={settings}
+              onSave={setSettings}
+              onImport={handleImportData}
+              allData={{ debts: debts, settings, profile: profile as Profile }}
+              onDeleteAll={() => {}}
+            />
+          </PullToRefresh>
         );
       case "notifications":
         return (
-          <NotificationsPage
-            notifications={notifications}
-            onGoBack={goBack}
-            onMarkAsRead={async (ids) => {
-              if (!user) return;
-              await supabase
-                .from("notifications")
-                .update({ is_read: true })
-                .in("id", ids);
-              await fetchAllData(user);
-            }}
-            onConfirmPayment={async (debtId, paymentId, notificationId) => {
-              await handleConfirmPayment(paymentId, debtId, notificationId);
-            }}
-            onNotificationClick={() => {}}
-          />
+          <PullToRefresh onRefresh={() => { if (user) fetchAllData(user); }}>
+            <NotificationsPage
+              notifications={notifications}
+              onGoBack={goBack}
+              onMarkAsRead={async (ids) => {
+                if (!user) return;
+                await supabase
+                  .from("notifications")
+                  .update({ is_read: true })
+                  .in("id", ids);
+                await fetchAllData(user);
+              }}
+              onConfirmPayment={async (debtId, paymentId, notificationId) => {
+                await handleConfirmPayment(paymentId, debtId, notificationId);
+              }}
+              onNotificationClick={() => {}}
+            />
+          </PullToRefresh>
         );
       case "settlement":
         return (
-          <SettlementPage
-            debts={augmentedDebtList}
-            onGoBack={goBack}
-            onSettle={handleSettleDebts}
-            settings={settings}
-          />
+          <PullToRefresh onRefresh={() => { if (user) fetchAllData(user); }}>
+            <SettlementPage
+              debts={augmentedDebtList}
+              onGoBack={goBack}
+              onSettle={handleSettleDebts}
+              settings={settings}
+            />
+          </PullToRefresh>
         );
       default:
         return (
-          <div className="container mx-auto p-4 max-w-4xl space-y-6">
+          <PullToRefresh onRefresh={() => { if (user) fetchAllData(user); }}>
+            <div className="container mx-auto p-4 max-w-4xl space-y-6">
             <SummaryCards data={summaryData} settings={settings} />
             <PendingInvitations
               invitations={pendingInvitations}
@@ -1195,9 +1829,29 @@ const MainApp: React.FC = () => {
               />
             </div>
 
+            {(syncingCount > 0 || localPendingDebts.length > 0) && (
+              <div className="card p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500">
+                <div className="flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-300">
+                  {syncingCount > 0 ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                      جاري مزامنة {syncingCount} دين...
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      {localPendingDebts.length} دين {localPendingDebts.length === 1 ? 'محلي' : 'ديون محلية'} في انتظار المزامنة
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="card p-4 rounded-lg">
               {lastUpdatedAt && (
-                <div className="text-xs text-gray-400 dark:text-gray-500 text-center mb-3 transition-colors duration-300">
+                <div className="text-xs text-gray-500 dark:text-gray-500 text-center mb-3 transition-colors duration-300">
                   آخر تحديث: {(() => {
                     const diff = now - lastUpdatedAt.getTime();
                     const secs = Math.floor(diff / 1000);
@@ -1244,6 +1898,7 @@ const MainApp: React.FC = () => {
                   onWhatsAppReminder={handleWhatsAppReminder}
                   onCancel={handleCancelDebt}
                   onResend={handleResendInvitation}
+                  onSendWhatsAppInvite={handleSendWhatsAppInvite}
                   onAcceptViaNFC={async (debtId) => {
                     if (!user) return;
                     try {
@@ -1273,11 +1928,32 @@ const MainApp: React.FC = () => {
               onPayments={(debt: any) => setSelectedDebtForPayments(debt)}
             />
           </div>
+          </PullToRefresh>
         );
     }
   };
 
-  if (loading && !profile) {
+  if (connectionError && !profile && debts.length === 0 && localPendingDebts.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen p-8 text-center">
+        <svg className="w-16 h-16 text-amber-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M18.364 5.636a9 9 0 11-12.728 0M12 2v4M6 6l2 2m8-2l-2 2m-6 8h8" />
+        </svg>
+        <h2 className="text-xl font-bold mb-2">لا يوجد اتصال</h2>
+        <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-sm">
+          لا توجد بيانات محفوظة مسبقاً. يرجى الاتصال بالإنترنت لاستخدام التطبيق لأول مرة.
+        </p>
+        <button
+          onClick={() => { if (user) fetchAllData(user); }}
+          className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors"
+        >
+          إعادة المحاولة
+        </button>
+      </div>
+    );
+  }
+
+  if (loading && !profile && !connectionError) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-xl font-semibold">جاري تحميل بياناتك...</div>
@@ -1287,6 +1963,33 @@ const MainApp: React.FC = () => {
 
   return (
     <div>
+      {connectionError && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 p-2 text-center text-sm text-amber-700 dark:text-amber-300 flex items-center justify-center gap-2 flex-wrap">
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>وضع عدم الاتصال - البيانات من التخزين المحلي</span>
+          <button onClick={() => { if (user) fetchAllData(user); }} className="underline font-semibold hover:text-amber-900 dark:hover:text-amber-100 whitespace-nowrap">
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+      {showPhoneReminder && profile && !profile.phone && (
+        <div className="bg-blue-50 dark:bg-blue-900/20 border-b border-blue-200 dark:border-blue-800 p-2 text-center text-sm text-blue-700 dark:text-blue-300 flex items-center justify-center gap-2 flex-wrap">
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+          </svg>
+          <span>رقم الهاتف غير مضاف. أضفه من الملف الشخصي لتتمكن من استقبال الديون المشتركة.</span>
+          <button onClick={() => { navigateTo("profile"); setShowPhoneReminder(false); }} className="underline font-semibold hover:text-blue-900 dark:hover:text-blue-100 whitespace-nowrap">
+            إضافة رقم الهاتف
+          </button>
+          <button onClick={() => setShowPhoneReminder(false)} className="text-blue-600 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-100">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
       <Header
         profile={profile}
         unreadNotificationsCount={unreadNotificationsCount}

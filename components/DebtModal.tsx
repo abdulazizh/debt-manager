@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Debt, QRData } from "../types";
 import { formatIraqiPhoneNumber } from "../utils/helpers";
-import ContactPickerModal from "./ContactPickerModal";
-import { ContactService, Contact } from "../utils/contactService";
+import { ContactService } from "../utils/contactService";
+import { numericKeyboard } from "../utils/numericKeyboard";
 import { Capacitor } from "@capacitor/core";
 import QRCodeModal from "./QRCodeModal";
 
@@ -26,69 +26,60 @@ const DebtModal: React.FC<DebtModalProps> = ({
   debtToEdit,
   scannedProfile,
 }) => {
-  const [description, setDescription] = useState("");
-  const [phone, setPhone] = useState("");
-  const [amount, setAmount] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [notes, setNotes] = useState("");
-  const [debtDirection, setDebtDirection] = useState<"to-me" | "by-me">(
-    "to-me"
+  const [description, setDescription] = useState(
+    debtToEdit?.description || scannedProfile?.full_name || ""
   );
-  const [showContactPicker, setShowContactPicker] = useState(false);
+  const [phone, setPhone] = useState(
+    debtToEdit?.otherPartyPhone || (scannedProfile ? formatIraqiPhoneNumber(scannedProfile.phone) : "") || ""
+  );
+  const [amount, setAmount] = useState(
+    debtToEdit ? String(debtToEdit.amount) : ""
+  );
+  const [dueDate, setDueDate] = useState(
+    debtToEdit?.due_date || ""
+  );
+  const [notes, setNotes] = useState(
+    debtToEdit?.notes || ""
+  );
+  const [debtDirection, setDebtDirection] = useState<"to-me" | "by-me">(
+    debtToEdit?.type || "to-me"
+  );
   const [showQRScanner, setShowQRScanner] = useState(false);
+
+  useEffect(() => {
+    setDescription(debtToEdit?.description || scannedProfile?.full_name || "");
+    setPhone(debtToEdit?.otherPartyPhone || (scannedProfile ? formatIraqiPhoneNumber(scannedProfile.phone) : "") || "");
+    setAmount(debtToEdit ? String(debtToEdit.amount) : "");
+    setDueDate(debtToEdit?.due_date || "");
+    setNotes(debtToEdit?.notes || "");
+    setDebtDirection(debtToEdit?.type || "to-me");
+  }, [debtToEdit, scannedProfile]);
 
   const isEditing = !!debtToEdit;
 
-  // Determine if the phone number can be edited
   const isPhoneEditable =
     !isEditing ||
-    debtToEdit.status === "personal_active" ||
-    debtToEdit.status === "rejected" ||
-    debtToEdit.status === "pending_acceptance";
-
-  useEffect(() => {
-    if (debtToEdit) {
-      setDescription(debtToEdit.description);
-      setPhone(debtToEdit.otherPartyPhone || "");
-      setAmount(String(debtToEdit.amount));
-      setDueDate(debtToEdit.due_date);
-      setNotes(debtToEdit.notes || "");
-      setDebtDirection(debtToEdit.type);
-    } else if (scannedProfile) {
-      if (scannedProfile.full_name) setDescription(scannedProfile.full_name);
-      if (scannedProfile.phone) setPhone(formatIraqiPhoneNumber(scannedProfile.phone));
-    }
-  }, [debtToEdit, scannedProfile]);
+    debtToEdit?.status === "personal_active" ||
+    debtToEdit?.status === "rejected" ||
+    debtToEdit?.status === "pending_acceptance";
 
   const handlePickContact = async () => {
     try {
-      if (Capacitor.isNativePlatform()) {
-        // استخدام Modal للهاتف
-        setShowContactPicker(true);
-      } else {
-        // استخدام Web API للمتصفح
-        const contact = await ContactService.pickContactFromWeb();
-        if (contact) {
-          if (contact.name && !description) {
-            setDescription(contact.name);
-          }
-          if (contact.phone) {
-            setPhone(formatIraqiPhoneNumber(contact.phone));
-          }
+      const service = Capacitor.isNativePlatform()
+        ? ContactService.pickContactFromNative()
+        : ContactService.pickContactFromWeb();
+      const contact = await service;
+      if (contact) {
+        if (contact.name && !description) {
+          setDescription(contact.name);
+        }
+        if (contact.phone) {
+          setPhone(formatIraqiPhoneNumber(contact.phone));
         }
       }
     } catch (error) {
       console.error("خطأ في اختيار جهة الاتصال:", error);
       alert("حدث خطأ أثناء محاولة الوصول إلى جهات الاتصال.");
-    }
-  };
-
-  const handleContactSelect = (contact: Contact) => {
-    if (contact.name && !description) {
-      setDescription(contact.name);
-    }
-    if (contact.phone) {
-      setPhone(formatIraqiPhoneNumber(contact.phone));
     }
   };
 
@@ -141,8 +132,10 @@ const DebtModal: React.FC<DebtModalProps> = ({
                 <input
                   type="tel"
                   id="personPhone"
+                  inputMode="numeric"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  onFocus={() => numericKeyboard.show("phone")}
                   className="form-input w-full p-2.5 rounded-md text-left"
                   placeholder="+9647..."
                   dir="ltr"
@@ -179,11 +172,11 @@ const DebtModal: React.FC<DebtModalProps> = ({
                 </button>
               </div>
               {isEditing ? (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">
                   لا يمكن تغيير طبيعة الدين (شخصي/مشترك) بعد الإنشاء.
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">
                   اتركه فارغاً لحفظ الدين كدين شخصي، أو انقر على الأيقونة
                   لاختيار من جهات الاتصال.
                 </p>
@@ -201,13 +194,15 @@ const DebtModal: React.FC<DebtModalProps> = ({
                 <input
                   type="number"
                   id="amount"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+                  onFocus={() => numericKeyboard.show("decimal")}
                   className="form-input w-full p-2.5 rounded-md"
                   placeholder="0.00"
                   required
-                  min="0.01"
-                  step="any"
                 />
               </div>
               <div>
@@ -305,13 +300,6 @@ const DebtModal: React.FC<DebtModalProps> = ({
           </form>
         </div>
       </div>
-
-      {/* Contact Picker Modal */}
-      <ContactPickerModal
-        isOpen={showContactPicker}
-        onClose={() => setShowContactPicker(false)}
-        onSelectContact={handleContactSelect}
-      />
 
       {/* QR Scanner Modal */}
       <QRCodeModal

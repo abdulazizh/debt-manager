@@ -1,0 +1,23 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "تسجيل دفعة 5000 على أول دين في القائمة",
+  "description": "يستخدم حساب الاختبار: abdulaziz.h.marie@gmail.com / letmego01. لا تستخدم بيانات وهمية.",
+  "planSteps": [
+    { "type": "action", "description": "افتح التطبيق" },
+    { "type": "action", "description": "انتظر 3 ثوان" },
+    { "type": "action", "description": "اكتب البريد الإلكتروني abdulaziz.h.marie@gmail.com في حقل البريد" },
+    { "type": "action", "description": "اكتب كلمة المرور letmego01 في حقل كلمة المرور" },
+    { "type": "action", "description": "اضغط على زر تسجيل الدخول" },
+    { "type": "action", "description": "انتظر 5 ثوان لظهور لوحة التحكم" },
+    { "type": "assertion", "description": "تأكد من ظهور بطاقات الديون" },
+    { "type": "action", "description": "اضغط على أول بطاقة دين لتوسيعها" },
+    { "type": "action", "description": "انتظر ثانيتين" },
+    { "type": "action", "description": "اضغط على زر عرض الدفعات" },
+    { "type": "action", "description": "انتظر ثانيتين لفتح مودال الدفعات" },
+    { "type": "action", "description": "اكتب 5000 في حقل مبلغ الدفعة" },
+    { "type": "action", "description": "اضغط على زر إضافة الدفعة" },
+    { "type": "action", "description": "انتظر 4 ثوان" },
+    { "type": "assertion", "description": "تأكد من ظهور الدفعة الجديدة في القائمة" }
+  ]
+}

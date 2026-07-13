@@ -32,7 +32,7 @@ const PendingInvitations: React.FC<PendingInvitationsProps> = ({ invitations, se
                                 <p className="text-sm text-gray-600 dark:text-gray-300 transition-colors duration-300">
                                     "{debt.description}" بقيمة <span className="font-bold">{formatCurrency(debt.amount, settings)}</span>
                                 </p>
-                                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 transition-colors duration-300">
+                                <p className="text-xs text-gray-500 dark:text-gray-500 mt-1 transition-colors duration-300">
                                     مستحق بتاريخ: {formatDate(debt.due_date)}
                                 </p>
                             </div>

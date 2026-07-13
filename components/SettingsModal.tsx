@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { Settings, Debt, Profile } from "../types";
+import { ReminderPreferences } from "../types";
 
 interface SettingsPageProps {
   onGoBack: () => void;
@@ -21,7 +22,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   const importFileRef = useRef<HTMLInputElement>(null);
 
   const handleSettingsChange = (key: keyof Settings, value: any) => {
-    onSave({ ...settings, [key]: value });
+    if (key === "reminderPreferences") {
+      onSave({ ...settings, reminderPreferences: { ...settings.reminderPreferences, ...value } });
+    } else {
+      onSave({ ...settings, [key]: value });
+    }
   };
 
   const handleThemeToggle = () => {
@@ -32,7 +37,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   const handleExport = (format: "json" | "csv") => {
-    // For CSV, we can create a simplified version of the modern debt structure
     if (format === "csv") {
       let csvContent = "data:text/csv;charset=utf-8,";
       csvContent +=
@@ -65,16 +69,15 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       return;
     }
 
-    // For JSON, export the whole structure
     if (format === "json") {
       const dataToExport = {
-        version: "2.0", // Add a version number for future migrations
+        version: "2.0",
         debts: allData.debts,
         settings: allData.settings,
       };
       const dataStr = JSON.stringify(dataToExport, null, 2);
       const dataUri =
-        "data:application/json;charset=utf-8," + encodeURIComponent(dataStr);
+        "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
       const exportFileDefaultName = "debt_manager_backup.json";
       const linkElement = document.createElement("a");
       linkElement.setAttribute("href", dataUri);
@@ -94,7 +97,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       reader.onload = (event) => {
         try {
           const importedData = JSON.parse(event.target?.result as string);
-          // Basic validation for the new structure
           if (
             importedData &&
             Array.isArray(importedData.debts) &&
@@ -115,9 +117,10 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       };
       reader.readAsText(file);
     }
-    // Reset file input to allow importing the same file again
     e.target.value = "";
   };
+
+  const reminderDays = [7, 3, 1];
 
   return (
     <div className="container mx-auto p-4 max-w-2xl">
@@ -153,132 +156,177 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
               {settings.theme === "light" ? "الداكن" : "الفاتح"}
             </button>
           </div>
-          <div>
-            <h4 className="text-lg font-semibold mb-2">الإشعارات والتذكيرات</h4>
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="notification-time"
-                  className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300"
-                >
-                  الوقت المفضل للتذكير (داخل التطبيق)
-                </label>
-                <input
-                  type="time"
-                  id="notification-time"
-                  className="form-input w-full p-2.5 rounded-md"
-                  value={settings.notificationTime}
-                  onChange={(e) =>
-                    handleSettingsChange("notificationTime", e.target.value)
-                  }
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="whatsapp-reminder-template"
-                  className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300"
-                >
-                  قالب رسالة تذكير الواتساب
-                </label>
-                <textarea
-                  id="whatsapp-reminder-template"
-                  className="form-textarea w-full p-2.5 rounded-md text-sm"
-                  rows={8}
-                  value={settings.whatsappReminderTemplate}
-                  onChange={(e) =>
-                    handleSettingsChange(
-                      "whatsappReminderTemplate",
-                      e.target.value
-                    )
-                  }
-                />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">
-                  المتغيرات المتاحة: <code>{"{otherPartyName}"}</code>,{" "}
-                  <code>{"{debtDescription}"}</code>, <code>{"{amount}"}</code>,{" "}
-                  <code>{"{totalPaid}"}</code>,{" "}
-                  <code>{"{remainingAmount}"}</code>,{" "}
-                  <code>{"{creationDate}"}</code>, <code>{"{dueDate}"}</code>
-                </p>
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">
-                  ملاحظة: يمكنك استخدام تنسيقات واتساب مثل{" "}
-                  <code>*للنص العريض*</code> و <code>_للنص المائل_</code> لجعل
-                  رسالتك مخصصة.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div>
-            <label
-              htmlFor="currency-symbol"
-              className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300"
-            >
-              رمز العملة
-            </label>
-            <input
-              type="text"
-              id="currency-symbol"
-              className="form-input w-full p-2.5 rounded-md"
-              placeholder="مثال: د.ع"
-              value={settings.currency}
-              onChange={(e) => handleSettingsChange("currency", e.target.value)}
-            />
-          </div>
-          <div>
-            <h4 className="text-lg font-semibold mb-2">إدارة البيانات</h4>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={handleImportClick}
-                className="btn btn-secondary font-semibold py-2 px-4 rounded-lg"
-              >
-                استيراد (JSON)
-              </button>
-              <input
-                type="file"
-                ref={importFileRef}
-                onChange={handleFileImport}
-                className="hidden"
-                accept=".json"
-              />
-              <button
-                onClick={() => handleExport("json")}
-                className="btn btn-secondary font-semibold py-2 px-4 rounded-lg"
-              >
-                تصدير (JSON)
-              </button>
-              <button
-                onClick={() => handleExport("csv")}
-                className="btn btn-secondary font-semibold py-2 px-4 rounded-lg col-span-2"
-              >
-                تصدير كـ CSV (للديون النشطة)
-              </button>
-              <p className="col-span-2 text-xs text-gray-500 dark:text-gray-400 mt-1 transition-colors duration-300">
-                تصدير JSON هو النسخة الاحتياطية الكاملة التي يمكن استيرادها
-                لاحقًا.
-              </p>
-            </div>
-          </div>
-          <div>
-            <h4 className="text-lg font-semibold text-red-500 dark:text-red-400 mb-2 transition-colors duration-300">
-              منطقة الخطر
-            </h4>
-            <button
-              onClick={onDeleteAll}
-              className="btn btn-danger w-full font-semibold py-2 px-4 rounded-lg"
-            >
-              حذف كل بيانات الديون
-            </button>
-          </div>
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 transition-colors duration-300">
+            ملاحظة: يمكنك استخدام تنسيقات واتساب مثل{" "}
+            <code>*للنص العريض*</code> و <code>_للنص المائل_</code> لجعل
+            رسالتك مخصصة.
+          </p>
         </div>
+      </div>
 
-        <div className="mt-8 flex justify-end flex-shrink-0">
-          <button
-            type="button"
-            onClick={onGoBack}
-            className="btn btn-primary font-semibold py-2 px-4 rounded-lg"
-          >
-            العودة
-          </button>
+      <div>
+        <h4 className="text-lg font-semibold mb-2">تفضيلات التذكيرات التلقائية</h4>
+        <div className="space-y-4">
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">
+              تفعيل التذكيرات التلقائية للديون المستحقة
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="form-input h-4 w-4 rounded"
+                checked={settings.reminderPreferences?.enabled ?? true}
+                onChange={(e) =>
+                  handleSettingsChange("reminderPreferences", {
+                    ...settings.reminderPreferences,
+                    enabled: e.target.checked,
+                  })
+                }
+              />
+              <span className="text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">
+                تفعيل التذكيرات التلقائية
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">
+              التذكير قبل الاستحقاق (بالأيام)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[7, 3, 1].map((days) => (
+                <label key={days} className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="form-input h-4 w-4 rounded"
+                    checked={settings.reminderPreferences?.daysBeforeDue?.includes(days) ?? true}
+                    onChange={(e) =>
+                      handleSettingsChange("reminderPreferences", {
+                        ...settings.reminderPreferences,
+                        daysBeforeDue: e.target.checked
+                          ? [...(settings.reminderPreferences?.daysBeforeDue || []), days]
+                          : (settings.reminderPreferences?.daysBeforeDue || []).filter((d: number) => d !== days),
+                      })
+                    }
+                  />
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">
+                    قبل {days} {days === 1 ? "يوم" : "أيام"}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="form-input h-4 w-4 rounded"
+                checked={settings.reminderPreferences?.notifyOnDueDate ?? true}
+                onChange={(e) =>
+                  handleSettingsChange("reminderPreferences", {
+                    ...settings.reminderPreferences,
+                    notifyOnDueDate: e.target.checked,
+                  })
+                }
+              />
+              <span className="text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">
+                التذكير في يوم الاستحقاق
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="form-input h-4 w-4 rounded"
+                checked={settings.reminderPreferences?.includeOverdue ?? true}
+                onChange={(e) =>
+                  handleSettingsChange("reminderPreferences", {
+                    ...settings.reminderPreferences,
+                    includeOverdue: e.target.checked,
+                  })
+                }
+              />
+              <span className="text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300">
+                التذكير بالديون المتأخرة (المتأخرة)
+              </span>
+            </label>
+          </div>
         </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="currency-symbol"
+          className="block mb-2 text-sm font-medium text-gray-600 dark:text-gray-300 transition-colors duration-300"
+        >
+          رمز العملة
+        </label>
+        <input
+          type="text"
+          id="currency-symbol"
+          className="form-input w-full p-2.5 rounded-md"
+          placeholder="مثال: د.ع"
+          value={settings.currency}
+          onChange={(e) => handleSettingsChange("currency", e.target.value)}
+        />
+      </div>
+      <div>
+        <h4 className="text-lg font-semibold mb-2">إدارة البيانات</h4>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={handleImportClick}
+            className="btn btn-secondary font-semibold py-2 px-4 rounded-lg"
+          >
+            استيراد (JSON)
+          </button>
+          <input
+            type="file"
+            ref={importFileRef}
+            onChange={handleFileImport}
+            className="hidden"
+            accept=".json"
+          />
+          <button
+            onClick={() => handleExport("json")}
+            className="btn btn-secondary font-semibold py-2 px-4 rounded-lg"
+          >
+            تصدير (JSON)
+          </button>
+          <button
+            onClick={() => handleExport("csv")}
+            className="btn btn-secondary font-semibold py-2 px-4 rounded-lg col-span-2"
+          >
+            تصدير كـ CSV (للديون النشطة)
+          </button>
+          <p className="col-span-2 text-xs text-gray-600 dark:text-gray-400 mt-1 transition-colors duration-300">
+            تصدير JSON هو النسخة الاحتياطية الكاملة التي يمكن استيرادها
+            لاحقًا.
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <h4 className="text-lg font-semibold text-red-500 dark:text-red-400 mb-2 transition-colors duration-300">
+          منطقة الخطر
+        </h4>
+        <button
+          onClick={onDeleteAll}
+          className="btn btn-danger w-full font-semibold py-2 px-4 rounded-lg"
+        >
+          حذف كل بيانات الديون
+        </button>
+      </div>
+      <div className="mt-8 flex justify-end flex-shrink-0">
+        <button
+          type="button"
+          onClick={onGoBack}
+          className="btn btn-primary font-semibold py-2 px-4 rounded-lg"
+        >
+          العودة
+        </button>
       </div>
     </div>
   );

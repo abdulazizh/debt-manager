@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 
 interface SnackbarProps {
     message: string;
-    type: 'success' | 'error';
+    type: 'success' | 'error' | 'info';
 }
 
 const Snackbar: React.FC<SnackbarProps> = ({ message, type }) => {
@@ -18,7 +18,7 @@ const Snackbar: React.FC<SnackbarProps> = ({ message, type }) => {
         return () => clearTimeout(timer);
     }, [message, type]);
 
-    const bgColorClass = type === 'success' ? 'bg-green-600' : 'bg-red-600';
+    const bgColorClass = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600';
 
     return (
         <div 

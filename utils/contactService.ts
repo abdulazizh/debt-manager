@@ -125,6 +125,36 @@ export class ContactService {
   }
 
   /**
+   * فتح منتقي جهات الاتصال الافتراضي في النظام (Android/iOS)
+   */
+  static async pickContactFromNative(): Promise<Contact | null> {
+    try {
+      const result = await Contacts.pickContact({
+        projection: {
+          name: true,
+          phones: true,
+        },
+      });
+
+      if (!result.contact) return null;
+
+      const contact = result.contact;
+      const name = this.formatContactName(contact.name);
+      const phone =
+        contact.phones && contact.phones.length > 0
+          ? contact.phones[0].number || ""
+          : "";
+
+      if (!name && !phone) return null;
+
+      return { name, phone };
+    } catch (error) {
+      console.error("خطأ في اختيار جهة الاتصال:", error);
+      throw new Error("فشل في اختيار جهة الاتصال");
+    }
+  }
+
+  /**
    * استخدام Web Contacts API (للمتصفح)
    */
   static async pickContactFromWeb(): Promise<Contact | null> {

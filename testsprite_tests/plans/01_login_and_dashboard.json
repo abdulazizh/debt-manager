@@ -1,0 +1,14 @@
+{
+  "projectId": "99a9205d-9f6a-49eb-9d00-61ee584defd4",
+  "type": "frontend",
+  "name": "Login with email and view dashboard",
+  "planSteps": [
+    { "action": "navigate", "value": "http://localhost:3000" },
+    { "action": "assert", "selector": "h2", "condition": "visible" },
+    { "action": "fill", "selector": "#loginEmail", "value": "abdulaziz.h.marie@gmail.com" },
+    { "action": "fill", "selector": "#loginPassword", "value": "Test123456" },
+    { "action": "click", "selector": "button[type='submit']" },
+    { "action": "wait", "value": "5000" },
+    { "action": "assert", "selector": ".card", "condition": "visible" }
+  ]
+}
