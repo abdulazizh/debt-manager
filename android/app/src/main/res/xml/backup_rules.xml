@@ -1,17 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- قواعد النسخ الاحتياطي المحلي للـ Android 15 -->
-    
-    <!-- تضمين البيانات المهمة -->
     <include domain="sharedpref" path="debt_manager_prefs.xml"/>
     <include domain="database" path="debts.db"/>
     <include domain="file" path="user_data/"/>
-    
-    <!-- استثناء البيانات المؤقتة والحساسة -->
-    <exclude domain="sharedpref" path="temp_prefs.xml"/>
-    <exclude domain="sharedpref" path="auth_tokens.xml"/>
-    <exclude domain="cache"/>
-    <exclude domain="no_backup"/>
-    <exclude domain="file" path="temp/"/>
-    <exclude domain="file" path="logs/"/>
 </full-backup-content>

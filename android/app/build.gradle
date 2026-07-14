@@ -40,13 +40,22 @@ android {
         }
     }
     
+    signingConfigs {
+        release {
+            storeFile file("debt-minder-release.jks")
+            storePassword "letmego01"
+            keyAlias "debt-minder"
+            keyPassword "letmego01"
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            // تحسينات الإطلاق للـ 16KB
+            signingConfig signingConfigs.release
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             debuggable false
-            shrinkResources false
+            shrinkResources true
         }
     }
 }

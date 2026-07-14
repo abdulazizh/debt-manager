@@ -1,23 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- قواعد النسخ الاحتياطي السحابي للـ Android 15 -->
         <include domain="sharedpref" path="debt_manager_prefs.xml"/>
         <include domain="database" path="debts.db"/>
-        
-        <!-- استثناء البيانات الحساسة -->
-        <exclude domain="sharedpref" path="auth_tokens.xml"/>
-        <exclude domain="cache"/>
-        <exclude domain="no_backup"/>
     </cloud-backup>
-    
     <device-transfer>
-        <!-- قواعد نقل البيانات بين الأجهزة -->
         <include domain="sharedpref" path="debt_manager_prefs.xml"/>
         <include domain="database" path="debts.db"/>
-        
-        <!-- حماية البيانات الحساسة أثناء النقل -->
-        <exclude domain="sharedpref" path="auth_tokens.xml"/>
-        <exclude domain="cache"/>
     </device-transfer>
 </data-extraction-rules>

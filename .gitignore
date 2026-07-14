@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 testsprite_tests\tmp\config.json
+
+# Android signing
+*.jks
+*.keystore
+android/app/debt-minder-release.jks
