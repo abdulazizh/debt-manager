@@ -1,14 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "com.debtmanager.app"
+    namespace "com.debtminder.app"
     compileSdk rootProject.ext.compileSdkVersion
     
     // تحسينات لدعم 16KB page size مع Android 15
     ndkVersion "27.0.12077973"
     
     defaultConfig {
-        applicationId "com.debtmanager.app"
+        applicationId "com.debtminder.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

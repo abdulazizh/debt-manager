@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "com.debtmanager.app",
+  appId: "com.debtminder.app",
   appName: "DEBT MINDER",
   webDir: "dist",
   server: {
@@ -42,7 +42,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    captureInput: true,
+    captureInput: false,
     webContentsDebuggingEnabled: true,
     // تحسينات Android 15 مع دعم 16KB page size
     minWebViewVersion: 120, // Updated for Android 15

@@ -3,5 +3,5 @@
     <string name="app_name">DEBT MINDER</string>
     <string name="title_activity_main">DEBT MINDER</string>
     <string name="package_name">com.debtminder.app</string>
-    <string name="custom_url_scheme">com.debtmanager.app</string>
+    <string name="custom_url_scheme">com.debtminder.app</string>
 </resources>
